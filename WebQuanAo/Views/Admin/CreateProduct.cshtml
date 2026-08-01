@@ -1,0 +1,162 @@
+@model WebQuanAo.Models.Product
+@{
+    ViewData["Title"] = "Thêm Sản Phẩm Mới";
+    var categories = ViewBag.Categories as List<WebQuanAo.Models.Category>;
+    var brands = ViewBag.Brands as List<WebQuanAo.Models.Brand>;
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-lg p-5 rounded-4 bg-white text-dark">
+                <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+                    <h3 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-plus-circle me-2 text-danger"></i>Thêm Sản Phẩm Mới</h3>
+                    <a asp-controller="AdminProduct" asp-action="ProductsList" class="btn btn-outline-dark px-3 py-1 fs-8 text-uppercase tracking-wider">Hủy bỏ</a>
+                </div>
+
+                <form asp-controller="AdminProduct" asp-action="CreateProduct" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="Name" class="form-label fw-bold text-muted fs-8 text-uppercase">Tên sản phẩm thời trang</label>
+                            <input asp-for="Name" class="form-control form-control-luxury" placeholder="Ví dụ: Áo sơ mi Oxford Classic" required />
+                            <span asp-validation-for="Name" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="CategoryId" class="form-label fw-bold text-muted fs-8 text-uppercase">Danh mục phân loại</label>
+                            <div class="input-group">
+                                <select asp-for="CategoryId" class="form-select form-control-luxury">
+                                    <option value="">Chọn danh mục</option>
+                                    @if (categories != null)
+                                    {
+                                        foreach (var cat in categories)
+                                        {
+                                            <option value="@cat.CategoryId">@cat.Name</option>
+                                        }
+                                    }
+                                </select>
+                                <input type="text" name="NewCategoryName" class="form-control form-control-luxury" placeholder="Hoặc thêm mới..." />
+                            </div>
+                            <span asp-validation-for="CategoryId" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BrandId" class="form-label fw-bold text-muted fs-8 text-uppercase">Thương hiệu</label>
+                            <div class="input-group">
+                                <select asp-for="BrandId" class="form-select form-control-luxury">
+                                    <option value="">Chọn thương hiệu</option>
+                                    @if (brands != null)
+                                    {
+                                        foreach (var brand in brands)
+                                        {
+                                            <option value="@brand.BrandId">@brand.Name</option>
+                                        }
+                                    }
+                                </select>
+                                <input type="text" name="NewBrandName" class="form-control form-control-luxury" placeholder="Hoặc thêm mới..." />
+                            </div>
+                            <span asp-validation-for="BrandId" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="CostPrice" class="form-label fw-bold text-muted fs-8 text-uppercase">Giá vốn sản phẩm (VNĐ)</label>
+                            <input asp-for="CostPrice" id="CostPrice" type="number" class="form-control form-control-luxury" placeholder="Ví dụ: 150000" min="0" required />
+                            <span asp-validation-for="CostPrice" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Price" class="form-label fw-bold text-muted fs-8 text-uppercase">Giá bán sản phẩm (VNĐ)</label>
+                            <input asp-for="Price" id="Price" type="number" class="form-control form-control-luxury" placeholder="Ví dụ: 350000" min="0" required />
+                            <span asp-validation-for="Price" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="p-3 border rounded-3 bg-light d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-muted text-uppercase fs-8"><i class="bi bi-graph-up-arrow me-2 text-success"></i>Lợi nhuận gộp dự kiến:</span>
+                                <div class="text-end">
+                                    <span id="ProfitAmount" class="fw-bold text-success fs-5 me-2">0đ</span>
+                                    <span id="ProfitMargin" class="badge bg-success py-2 px-3 fs-8">0% Lãi suất</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="DiscountPrice" class="form-label fw-bold text-muted fs-8 text-uppercase">Giá đã giảm (nếu có)</label>
+                            <input asp-for="DiscountPrice" type="number" class="form-control form-control-luxury" placeholder="Ví dụ: 299000 (để trống nếu không giảm)" min="0" />
+                            <span asp-validation-for="DiscountPrice" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="ImageUrl" class="form-label fw-bold text-muted fs-8 text-uppercase">Đường dẫn hình ảnh (URL)</label>
+                            <input asp-for="ImageUrl" class="form-control form-control-luxury" placeholder="https://images.unsplash.com/..." />
+                            <span asp-validation-for="ImageUrl" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Sizes" class="form-label fw-bold text-muted fs-8 text-uppercase">Các Sizes (Phân cách bằng dấu phẩy)</label>
+                            <input asp-for="Sizes" class="form-control form-control-luxury" value="S,M,L,XL" placeholder="e.g. S,M,L,XL" required />
+                            <span asp-validation-for="Sizes" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Colors" class="form-label fw-bold text-muted fs-8 text-uppercase">Các màu sắc (Phân cách bằng dấu phẩy)</label>
+                            <input asp-for="Colors" class="form-control form-control-luxury" value="Đen,Trắng,Xám" placeholder="e.g. Đen,Trắng,Xám" required />
+                            <span asp-validation-for="Colors" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="StockQuantity" class="form-label fw-bold text-muted fs-8 text-uppercase">Số lượng nhập kho</label>
+                            <input asp-for="StockQuantity" type="number" class="form-control form-control-luxury" value="100" min="0" required />
+                            <span asp-validation-for="StockQuantity" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold text-muted fs-8 text-uppercase d-block mb-3">Trạng thái mở bán</label>
+                            <div class="form-check form-switch p-3 border rounded-3 d-flex align-items-center gap-2">
+                                <input class="form-check-input ms-0" type="checkbox" asp-for="IsActive" id="productIsActive" checked>
+                                <label class="form-check-label fw-bold" for="productIsActive">Mở bán sản phẩm công khai</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label fw-bold text-muted fs-8 text-uppercase">Mô tả sản phẩm</label>
+                            <textarea asp-for="Description" class="form-control form-control-luxury" rows="4" placeholder="Nhập mô tả chi tiết phom dáng, chất liệu, hướng dẫn phối trang phục..."></textarea>
+                            <span asp-validation-for="Description" class="text-danger fs-7"></span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-luxury w-100 py-3 mt-4"><i class="bi bi-plus-circle me-2"></i>Hoàn Tất & Lưu Sản Phẩm</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            function calculateProfit() {
+                var cost = parseFloat($('#CostPrice').val()) || 0;
+                var price = parseFloat($('#Price').val()) || 0;
+                var profit = price - cost;
+                var margin = cost > 0 ? (profit / cost) * 100 : 0;
+                
+                $('#ProfitAmount').text(profit.toLocaleString('vi-VN') + 'đ');
+                $('#ProfitMargin').text(margin.toFixed(2) + '% Lãi suất');
+                
+                if(profit < 0) {
+                    $('#ProfitAmount').removeClass('text-success').addClass('text-danger');
+                    $('#ProfitMargin').removeClass('bg-success').addClass('bg-danger');
+                } else {
+                    $('#ProfitAmount').removeClass('text-danger').addClass('text-success');
+                    $('#ProfitMargin').removeClass('bg-danger').addClass('bg-success');
+                }
+            }
+            
+            $('#CostPrice, #Price').on('input', calculateProfit);
+        });
+    </script>
+}
+

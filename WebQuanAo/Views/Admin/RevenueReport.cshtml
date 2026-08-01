@@ -1,0 +1,460 @@
+@{
+    ViewData["Title"] = "Báo Cáo Doanh Thu Chi Tiết - Admin";
+    int selectedMonth = ViewBag.SelectedMonth;
+    int selectedYear = ViewBag.SelectedYear;
+    var productSales = ViewBag.ProductSales;
+    decimal onlineRevenue = ViewBag.OnlineRevenue;
+    decimal counterRevenue = ViewBag.CounterRevenue;
+    int onlineCount = ViewBag.OnlineCount;
+    int counterCount = ViewBag.CounterCount;
+    decimal[] monthlyRevenues = ViewBag.MonthlyRevenues as decimal[];
+    decimal totalRevenue = ViewBag.TotalRevenue;
+    decimal totalCost = ViewBag.TotalCost;
+    decimal totalProfit = ViewBag.TotalProfit;
+
+    var categorySales = ViewBag.CategorySales;
+    var paymentMethodSales = ViewBag.PaymentMethodSales;
+    var monthlyOrders = ViewBag.MonthlyOrders as List<WebQuanAo.Models.Order>;
+}
+
+<div class="container py-5">
+    <!-- TIÊU ĐỀ & BỘ LỌC -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-graph-up me-2 text-success"></i>Báo Cáo Doanh Thu Chi Tiết</h2>
+            <p class="text-muted fs-7 m-0">Phân tích hiệu quả kinh doanh, so sánh kênh bán hàng và thống kê sản lượng bán ra.</p>
+        </div>
+        <!-- BỘ LỌC THỜI GIAN (ĐÃ TĂNG RỘNG LÊN 140PX TRÁNH LỖI CẮT CHỮ NĂM 202...) -->
+        <div class="mt-3 mt-md-0">
+            <form method="get" asp-controller="AdminReport" asp-action="RevenueReport" class="d-flex gap-2">
+                <select name="month" class="form-select border-dark fw-bold fs-8 text-uppercase" style="width: 140px;">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <!option value="@m" @(m == selectedMonth ? "selected" : "")>Tháng @m</!option>
+                    }
+                </select>
+                <select name="year" class="form-select border-dark fw-bold fs-8 text-uppercase" style="width: 140px;">
+                    @for (int y = 2025; y <= 2030; y++)
+                    {
+                        <!option value="@y" @(y == selectedYear ? "selected" : "")>Năm @y</!option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-dark px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-funnel-fill me-1"></i>Lọc</button>
+                <a asp-controller="AdminDashboard" asp-action="Index" class="btn btn-outline-dark px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-arrow-left me-1"></i>Trở lại</a>
+            </form>
+        </div>
+    </div>
+
+    <!-- KHỐI TỔNG HỢP DOANH THU THÁNG -->
+    <div class="row g-3 mb-5">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-success border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Tổng Doanh Thu</span>
+                <h3 class="fw-bold text-success m-0">@totalRevenue.ToString("N0")đ</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-danger border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Tổng Giá Vốn (Chi phí)</span>
+                <h3 class="fw-bold text-danger m-0">@totalCost.ToString("N0")đ</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-primary border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Lợi Nhuận Gộp</span>
+                <h3 class="fw-bold text-primary m-0">@totalProfit.ToString("N0")đ</h3>
+                @if(totalCost > 0)
+                {
+                    var profitMargin = (totalProfit / totalCost) * 100;
+                    <span class="badge bg-primary-subtle text-primary fs-9 py-1 px-2 mt-2 d-inline-block">Tỷ suất: @profitMargin.ToString("N1")%</span>
+                }
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-warning border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Kênh Bán (Online / Tại quầy)</span>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                    <div class="text-center">
+                        <span class="fw-bold text-warning d-block">@onlineCount</span>
+                        <span class="fs-9 text-muted">Online</span>
+                    </div>
+                    <div class="vr"></div>
+                    <div class="text-center">
+                        <span class="fw-bold text-warning d-block">@counterCount</span>
+                        <span class="fs-9 text-muted">Tại quầy</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION NÂNG CAO 1: PHÂN TÍCH THEO DANH MỤC & PHƯƠNG THỨC THANH TOÁN -->
+    <div class="row g-4 mb-5">
+        <!-- DOANH THU THEO DANH MỤC SẢN PHẨM -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-tag-fill me-2 text-info"></i>Doanh Thu Theo Danh Mục</h5>
+                
+                <div class="row align-items-center g-4">
+                    <div class="col-md-6" style="height: 180px; position: relative;">
+                        <canvas id="categorySalesChart"></canvas>
+                    </div>
+                    <div class="col-md-6">
+                        @if (categorySales == null || ((IEnumerable<object>)categorySales).Count() == 0)
+                        {
+                            <p class="text-muted fs-8 text-center my-4">Chưa có giao dịch bán hàng theo danh mục.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-borderless align-middle mb-0">
+                                    <tbody class="fs-8">
+                                        @foreach (var item in categorySales)
+                                        {
+                                            <tr>
+                                                <td class="fw-bold text-dark text-truncate" style="max-width: 120px;">@item.CategoryName</td>
+                                                <td class="text-center text-muted">@item.QuantitySold chiếc</td>
+                                                <td class="text-end fw-bold text-dark">@item.Revenue.ToString("N0")đ</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PHƯƠNG THỨC THANH TOÁN -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-wallet2 me-2 text-warning"></i>Phương Thức Thanh Toán</h5>
+                
+                @if (paymentMethodSales == null || ((IEnumerable<object>)paymentMethodSales).Count() == 0)
+                {
+                    <p class="text-muted fs-8 text-center my-5">Chưa có dữ liệu thanh toán.</p>
+                }
+                else
+                {
+                    <div class="table-responsive my-auto">
+                        <table class="table align-middle">
+                            <thead class="table-light fs-9 text-uppercase tracking-wider">
+                                <tr>
+                                    <th>Phương thức</th>
+                                    <th class="text-center">Số đơn</th>
+                                    <th class="text-end">Thành tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody class="fs-8">
+                                @foreach (var item in paymentMethodSales)
+                                {
+                                    string methodDisplay = item.Method;
+                                    if (item.Method == "COD") methodDisplay = "COD (Tiền mặt)";
+                                    else if (item.Method == "Bank Transfer" || item.Method == "VNPAY") methodDisplay = "Chuyển khoản / VNPAY";
+                                    
+                                    <tr>
+                                        <td class="fw-bold text-dark">@methodDisplay</td>
+                                        <td class="text-center fw-bold text-muted">@item.OrderCount đơn</td>
+                                        <td class="text-end fw-bold text-dark">@item.Revenue.ToString("N0")đ</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION NÂNG CAO 2: SẢN LƯỢNG BÁN RA & BIỂU ĐỒ SO SÁNH KÊNH / XU HƯỚNG -->
+    <div class="row g-4 mb-5">
+        <!-- CỘT TRÁI: DÒNG SẢN PHẨM BÁN ĐƯỢC -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-box-seam me-2 text-success"></i>Sản Lượng Bán Ra Trong Tháng @selectedMonth</h5>
+                
+                @if (productSales == null || ((IEnumerable<object>)productSales).Count() == 0)
+                {
+                    <div class="text-center py-5">
+                        <i class="bi bi-inbox fs-2 text-muted"></i>
+                        <p class="text-muted fs-7 mt-3">Không có sản phẩm nào bán ra trong tháng này!</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
+                        <table class="table align-middle table-hover">
+                            <thead class="table-light fs-8 text-uppercase tracking-wider sticky-top">
+                                <tr>
+                                    <th>Tên Sản Phẩm</th>
+                                    <th class="text-center">Số Lượng Bán</th>
+                                    <th class="text-end">Doanh Thu Thu Về</th>
+                                </tr>
+                            </thead>
+                            <tbody class="fs-7">
+                                @foreach (var item in productSales)
+                                {
+                                    <tr>
+                                        <td class="fw-bold text-dark">@item.ProductName</td>
+                                        <td class="text-center fw-bold text-primary">@item.QuantitySold chiếc</td>
+                                        <td class="text-end fw-bold text-dark">@item.Revenue.ToString("N0") VNĐ</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: BIỂU ĐỒ BÁO CÁO -->
+        <div class="col-lg-5">
+            <div class="d-flex flex-column gap-4">
+                <!-- CHART 1: ONLINE VS COUNTER -->
+                <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                    <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-pie-chart me-2 text-danger"></i>So sánh Online vs Tại quầy</h5>
+                    <div style="height: 180px; position: relative;">
+                        <canvas id="channelChart"></canvas>
+                    </div>
+                    <div class="text-center mt-3 fs-8 text-muted">
+                        @if (totalRevenue > 0)
+                        {
+                            var onlinePct = (onlineRevenue / totalRevenue) * 100;
+                            var counterPct = (counterRevenue / totalRevenue) * 100;
+                            <span>Online chiếm: <strong>@onlinePct.ToString("N1")%</strong> | Tại quầy chiếm: <strong>@counterPct.ToString("N1")%</strong></span>
+                        }
+                        else
+                        {
+                            <span>Chưa có dữ liệu giao dịch trong tháng này</span>
+                        }
+                    </div>
+                </div>
+
+                <!-- CHART 2: DOANH THU 12 THÁNG -->
+                <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                    <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-bar-chart me-2 text-primary"></i>Xu hướng doanh thu năm @selectedYear</h5>
+                    <div style="height: 180px; position: relative;">
+                        <canvas id="yearlyTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION NÂNG CAO 3: DANH SÁCH TOÀN BỘ ĐƠN HÀNG THÀNH CÔNG TRONG THÁNG -->
+    <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+        <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-list-stars me-2 text-primary"></i>Nhật Ký Hóa Đơn Doanh Thu Tháng @selectedMonth/@selectedYear</h5>
+        
+        @if (monthlyOrders == null || !monthlyOrders.Any())
+        {
+            <p class="text-muted text-center py-4 fs-7">Chưa có hóa đơn thành công nào trong tháng này.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle table-hover">
+                    <thead class="table-light fs-8 text-uppercase tracking-wider">
+                        <tr>
+                            <th>Mã Đơn</th>
+                            <th>Thời Gian</th>
+                            <th>Khách Hàng</th>
+                            <th>Kênh Bán</th>
+                            <th>Thanh Toán</th>
+                            <th class="text-end">Doanh Thu</th>
+                        </tr>
+                    </thead>
+                    <tbody class="fs-7">
+                        @foreach (var order in monthlyOrders)
+                        {
+                            string displayMethod = order.PaymentMethod ?? "Chưa rõ";
+                            if (order.PaymentMethod == "COD") displayMethod = "COD (Tiền mặt)";
+                            else if (order.PaymentMethod == "Bank Transfer" || order.PaymentMethod == "VNPAY") displayMethod = "Chuyển khoản";
+
+                            <tr>
+                                <td class="fw-bold">#@order.OrderId</td>
+                                <td class="text-muted">@order.OrderDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (order.User != null)
+                                    {
+                                        <span class="fw-bold text-dark">@order.User.FullName</span>
+                                        <span class="text-muted fs-9 d-block">@order.User.Email</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-bold text-dark">@order.ReceiverName</span>
+                                        <span class="text-muted fs-9 d-block">Khách vãng lai / Tại quầy</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (order.SalesChannel == "Online")
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase fs-9">Website</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle text-uppercase fs-9">Counter POS</span>
+                                    }
+                                </td>
+                                <td class="fw-bold text-muted">@displayMethod</td>
+                                <td class="text-end fw-bold text-success">@order.FinalAmount.ToString("N0")đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        $(document).ready(function () {
+            // Nhận dữ liệu
+            var onlineRev = @onlineRevenue;
+            var counterRev = @counterRevenue;
+            var monthlyData = @Html.Raw(Json.Serialize(monthlyRevenues));
+
+            // Chart 1: Online vs Counter
+            var ctx1 = document.getElementById('channelChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Online (Web)', 'Tại quầy (POS)'],
+                    datasets: [{
+                        data: [onlineRev, counterRev],
+                        backgroundColor: ['#0d6efd', '#ffc107'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    family: 'Outfit',
+                                    size: 11
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+
+            // Chart 2: Doanh thu 12 tháng
+            var ctx2 = document.getElementById('yearlyTrendChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'],
+                    datasets: [{
+                        label: 'Doanh thu (VNĐ)',
+                        data: monthlyData,
+                        backgroundColor: '#198754',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#f1f1f1'
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Outfit',
+                                    size: 9
+                                },
+                                callback: function(value) {
+                                    return (value / 1000000) + 'Tr';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Outfit',
+                                    size: 10
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Chart 3: Doanh thu theo Danh mục sản phẩm (Category Sales)
+            var categoryLabels = @Html.Raw(Json.Serialize(((IEnumerable<dynamic>)ViewBag.CategorySales).Select(x => x.CategoryName)));
+            var categoryData = @Html.Raw(Json.Serialize(((IEnumerable<dynamic>)ViewBag.CategorySales).Select(x => x.Revenue)));
+
+            var ctx3 = document.getElementById('categorySalesChart').getContext('2d');
+            new Chart(ctx3, {
+                type: 'bar',
+                data: {
+                    labels: categoryLabels,
+                    datasets: [{
+                        label: 'Doanh thu (VNĐ)',
+                        data: categoryData,
+                        backgroundColor: '#0dcaf0',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // Biểu đồ thanh ngang
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#f1f1f1'
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Outfit',
+                                    size: 8
+                                },
+                                callback: function(value) {
+                                    return (value >= 1000000) ? (value / 1000000) + 'Tr' : value;
+                                }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Outfit',
+                                    size: 9
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+}
+

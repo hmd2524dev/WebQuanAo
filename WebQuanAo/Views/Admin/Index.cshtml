@@ -1,0 +1,182 @@
+@{
+    ViewData["Title"] = "Bảng Điều Khiển Quản Trị";
+    decimal currentMonthRevenue = ViewBag.CurrentMonthRevenue;
+    int totalOrders = ViewBag.TotalOrders;
+    int totalCustomers = ViewBag.TotalCustomers;
+    int totalProducts = ViewBag.TotalProducts;
+    var topProducts = ViewBag.TopProducts;
+    decimal[] monthlyRevenues = ViewBag.MonthlyRevenues as decimal[];
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-speedometer2 me-2 text-danger"></i>Bảng Điều Khiển Quản Trị (Admin Dashboard)</h2>
+            <p class="text-muted fs-7 m-0">Chào mừng bạn trở lại! Báo cáo doanh số và phân tích hoạt động kinh doanh tổng thể.</p>
+        </div>
+        <div class="mt-3 mt-md-0 d-flex flex-wrap gap-2">
+            <a asp-controller="AdminOrder" asp-action="Orders" class="btn btn-primary px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-bag-check-fill me-1"></i>Duyệt đơn hàng</a>
+            <a asp-controller="AdminProduct" asp-action="ProductsList" class="btn btn-danger px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-box-seam-fill me-1"></i>Quản lý sản phẩm</a>
+            <a asp-controller="AdminUser" asp-action="Users" class="btn btn-dark px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-people-fill me-1"></i>Quản lý thành viên</a>
+            <a asp-controller="AdminVoucher" asp-action="Vouchers" class="btn btn-outline-dark px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-ticket-perforated-fill me-1"></i>Quản lý khuyến mãi</a>
+            <a asp-controller="AdminReport" asp-action="RevenueReport" class="btn btn-success px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-graph-up me-1"></i>Báo cáo doanh thu</a>
+            <a asp-controller="AdminPOS" asp-action="CreateCounterSale" class="btn btn-warning px-3 py-2 text-dark text-uppercase tracking-wider fs-8"><i class="bi bi-pc-display-horizontal me-1"></i>Bán tại quầy</a>
+        </div>
+    </div>
+
+    <!-- KHỐI CARD THỐNG KÊ (GRID OF CARDS) -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-3 col-sm-6">
+            <a asp-controller="AdminReport" asp-action="RevenueReport" class="text-decoration-none d-block h-100">
+                <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-danger border-4 transition-smooth hover-scale h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-uppercase text-muted fs-8 fw-bold">Doanh thu tháng @DateTime.Now.Month</span>
+                        <i class="bi bi-currency-dollar fs-4 text-danger"></i>
+                    </div>
+                    <h3 class="fw-bold text-dark mb-1">@currentMonthRevenue.ToString("N0") VNĐ</h3>
+                    <div class="mt-2" style="font-size: 0.72rem; line-height: 1.4;">
+                        <span class="text-muted d-block text-truncate"><i class="bi bi-graph-up-arrow text-success me-1"></i>Tốt nhất: T.@ViewBag.BestMonth (@ViewBag.BestMonthRevenue.ToString("N0")đ)</span>
+                        <span class="text-muted d-block text-truncate"><i class="bi bi-graph-down-arrow text-danger me-1"></i>Tệ nhất: T.@ViewBag.WorstMonth (@ViewBag.WorstMonthRevenue.ToString("N0")đ)</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <a asp-controller="AdminOrder" asp-action="Orders" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-primary border-4 transition-smooth hover-scale h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-uppercase text-muted fs-8 fw-bold">Tổng đơn hàng</span>
+                        <i class="bi bi-bag-check-fill fs-4 text-primary"></i>
+                    </div>
+                    <h3 class="fw-bold text-dark mb-1">@totalOrders đơn</h3>
+                    <span class="fs-8 text-muted">Bao gồm cả đơn đang xử lý <i class="bi bi-arrow-right ms-1 text-primary"></i></span>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-success border-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-uppercase text-muted fs-8 fw-bold">Tổng khách hàng</span>
+                    <i class="bi bi-people-fill fs-4 text-success"></i>
+                </div>
+                <h3 class="fw-bold text-dark mb-1">@totalCustomers khách</h3>
+                <span class="fs-8 text-success fw-bold"><i class="bi bi-plus-lg me-1"></i>+48 thành viên mới</span>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-info border-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-uppercase text-muted fs-8 fw-bold">Mặt hàng kinh doanh</span>
+                    <i class="bi bi-box-seam-fill fs-4 text-info"></i>
+                </div>
+                <h3 class="fw-bold text-dark mb-1">@totalProducts sản phẩm</h3>
+                <span class="fs-8 text-muted">Đang bày bán công khai</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- CỘT TRÁI: BIỂU ĐỒ DOANH THU CHART.JS -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2">Doanh Thu Cửa Hàng Trong Năm 2026</h5>
+                <div style="height: 320px; position: relative;">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: TOP 5 SẢN PHẨM BÁN CHẠY -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2">Sản phẩm bán chạy nhất</h5>
+                <div class="d-flex flex-column gap-3">
+                    @if (topProducts != null)
+                    {
+                        int rank = 1;
+                        foreach (var item in topProducts)
+                        {
+                            <div class="d-flex align-items-center justify-content-between border-bottom pb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-dark rounded-circle d-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">@rank</span>
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-0 fs-7 text-truncate" style="max-width: 180px;">@item.ProductName</h6>
+                                        <span class="fs-8 text-muted">Đã bán: @item.QtySold chiếc</span>
+                                    </div>
+                                </div>
+                                <span class="fw-bold fs-7 text-danger">@item.TotalRevenue.ToString("N0") VNĐ</span>
+                            </div>
+                            rank++;
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <!-- CDN Thư viện Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        $(document).ready(function () {
+            // Nhận mảng 12 tháng từ ViewBag
+            var monthlyData = @Html.Raw(Json.Serialize(monthlyRevenues));
+
+            var ctx = document.getElementById('revenueChart').getContext('2d');
+            var myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'],
+                    datasets: [{
+                        label: 'Doanh thu thực tế (VNĐ)',
+                        data: monthlyData,
+                        backgroundColor: 'rgba(220, 53, 69, 0.05)',
+                        borderColor: '#dc3545',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#0b0b0b',
+                        pointBorderColor: '#dc3545',
+                        pointHoverRadius: 7,
+                        tension: 0.35,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#f1f1f1'
+                            },
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    return value.toLocaleString() + 'đ';
+                                },
+                                font: {
+                                    family: 'Outfit'
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Outfit'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+}

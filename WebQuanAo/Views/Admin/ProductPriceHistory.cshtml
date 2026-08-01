@@ -1,0 +1,97 @@
+@model IEnumerable<WebQuanAo.Models.ProductPriceHistory>
+
+@{
+    ViewData["Title"] = "Lịch sử giá - " + ViewBag.ProductName;
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-4 shadow-sm border-0">
+                <div class="card-header pb-0 bg-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0 text-primary fw-bold">Lịch sử thay đổi giá: @ViewBag.ProductName</h6>
+                        <a asp-controller="AdminProduct" asp-action="ProductsList" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i> Trở về danh sách
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body px-0 pt-0 pb-2">
+                    <div class="table-responsive p-0">
+                        <table class="table align-items-center mb-0 table-hover">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 text-center">Thời gian thay đổi</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 text-end">Giá cũ</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 text-end">Giá mới</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 text-end">Giá giảm cũ</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 text-end">Giá giảm mới</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model != null && Model.Any())
+                                {
+                                    foreach (var history in Model)
+                                    {
+                                        <tr>
+                                            <td>@history.ChangedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                            <td>
+                                                <span class="badge bg-secondary">@((string.IsNullOrEmpty(history.ChangedBy)) ? "Admin" : history.ChangedBy)</span>
+                                            </td>
+                                            <td>
+                                                @if (history.OldCostPrice != history.NewCostPrice)
+                                                {
+                                                    <span class="text-muted text-decoration-line-through">@String.Format("{0:N0}đ", history.OldCostPrice ?? 0)</span>
+                                                    <br />
+                                                    <strong class="text-primary">@String.Format("{0:N0}đ", history.NewCostPrice ?? 0)</strong>
+                                                }
+                                                else
+                                                {
+                                                    <span>@String.Format("{0:N0}đ", history.NewCostPrice ?? 0)</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (history.OldPrice != history.NewPrice)
+                                                {
+                                                    <span class="text-muted text-decoration-line-through">@String.Format("{0:N0}đ", history.OldPrice)</span>
+                                                    <br />
+                                                    <strong class="text-primary">@String.Format("{0:N0}đ", history.NewPrice)</strong>
+                                                }
+                                                else
+                                                {
+                                                    <span>@String.Format("{0:N0}đ", history.NewPrice)</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (history.OldDiscountPrice != history.NewDiscountPrice)
+                                                {
+                                                    <span class="text-muted text-decoration-line-through">@String.Format("{0:N0}đ", history.OldDiscountPrice ?? 0)</span>
+                                                    <br />
+                                                    <strong class="text-danger">@String.Format("{0:N0}đ", history.NewDiscountPrice ?? 0)</strong>
+                                                }
+                                                else
+                                                {
+                                                    <span>@String.Format("{0:N0}đ", history.NewDiscountPrice ?? 0)</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center py-4 text-muted">
+                                            Chưa có lịch sử thay đổi giá cho sản phẩm này.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+

@@ -1,0 +1,293 @@
+@model IEnumerable<WebQuanAo.Models.CustomerBehavior>
+@{
+    ViewData["Title"] = "Báo Cáo Hành Vi Khách Hàng - Admin";
+    var totalClicks = ViewBag.TotalClicks;
+    var totalViewTime = ViewBag.TotalViewTime;
+    var totalAddtoCarts = ViewBag.TotalAddtoCarts;
+    var topClicked = ViewBag.TopClicked;
+    var topViewed = ViewBag.TopViewed;
+    var topAdded = ViewBag.TopAdded;
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-eye-fill me-2 text-info"></i>Báo Cáo Hành Vi Khách Hàng</h2>
+            <p class="text-muted fs-7 m-0">Phân tích hành vi tương tác, quan tâm sản phẩm và tỷ lệ chuyển đổi của khách hàng.</p>
+        </div>
+        <div class="mt-3 mt-md-0">
+            <a asp-controller="AdminDashboard" asp-action="Index" class="btn btn-outline-dark px-3 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-arrow-left me-1"></i>Trở lại</a>
+        </div>
+    </div>
+
+    <!-- KHỐI TỔNG HỢP telemetry -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-info border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Tổng Lượt Clicks Sản Phẩm</span>
+                <h2 class="fw-bold text-info m-0">@totalClicks.ToString("N0") <span class="fs-6 fw-normal text-muted">lần</span></h2>
+                <p class="text-muted fs-8 mt-2 mb-0">Lượt click mở xem trang chi tiết sản phẩm.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-success border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Tổng Thời Gian Xem Chi Tiết</span>
+                <h2 class="fw-bold text-success m-0">@totalViewTime.ToString("N1") <span class="fs-6 fw-normal text-muted">phút</span></h2>
+                <p class="text-muted fs-8 mt-2 mb-0">Tổng thời gian khách dừng lại xem các sản phẩm.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 border-start border-warning border-4 h-100">
+                <span class="text-uppercase text-muted fs-8 fw-bold mb-2 d-block">Tổng Lượt Thêm Vào Giỏ</span>
+                <h2 class="fw-bold text-warning m-0">@totalAddtoCarts.ToString("N0") <span class="fs-6 fw-normal text-muted">lần</span></h2>
+                <p class="text-muted fs-8 mt-2 mb-0">Hành động click "Thêm vào giỏ hàng" thành công.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <!-- BIỂU ĐỒ TRỰC QUAN HÀNH VI -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-pie-chart-fill me-2 text-danger"></i>Phân Phối Tương Tác</h5>
+                <div style="height: 250px; position: relative;">
+                    <canvas id="behaviorShareChart"></canvas>
+                </div>
+                <p class="text-muted fs-8 text-center mt-3 mb-0">Tương quan số lượng giữa lượt click và lượt thêm giỏ hàng.</p>
+            </div>
+        </div>
+
+        <!-- BẢNG XẾP HẠNG TOP CLICK & ADD TO CART -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-trophy-fill me-2 text-warning"></i>Sản Phẩm Tương Tác Nhiều Nhất</h5>
+                
+                <ul class="nav nav-pills nav-fill mb-3 border p-1 rounded bg-light" id="rankingTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active py-2 fs-8 fw-bold text-uppercase" id="click-tab" data-bs-toggle="tab" data-bs-target="#click-ranking" type="button" role="tab"><i class="bi bi-mouse2 me-1"></i>Lượt Xem</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link py-2 fs-8 fw-bold text-uppercase" id="view-tab" data-bs-toggle="tab" data-bs-target="#view-ranking" type="button" role="tab"><i class="bi bi-clock me-1"></i>Thời Gian</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link py-2 fs-8 fw-bold text-uppercase" id="cart-tab" data-bs-toggle="tab" data-bs-target="#cart-ranking" type="button" role="tab"><i class="bi bi-bag-plus me-1"></i>Thêm Giỏ</button>
+                    </li>
+                </ul>
+
+                <div class="tab-content mt-3" id="rankingTabContent">
+                    <!-- Tab 1: Click Ranking -->
+                    <div class="tab-pane fade show active" id="click-ranking" role="tabpanel">
+                        @if (topClicked == null || ((IEnumerable<object>)topClicked).Count() == 0)
+                        {
+                            <p class="text-muted text-center py-4 fs-8">Chưa có lượt click sản phẩm nào được ghi nhận.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle table-hover">
+                                    <thead>
+                                        <tr class="fs-8 text-uppercase table-light">
+                                            <th>Sản phẩm</th>
+                                            <th class="text-end">Số lượt Click</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="fs-7">
+                                        @foreach (var item in topClicked)
+                                        {
+                                            <tr>
+                                                <td class="fw-bold text-dark">@item.ProductName</td>
+                                                <td class="text-end text-info fw-bold">@item.Count.ToString("N0") lần</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Tab 2: View Time Ranking -->
+                    <div class="tab-pane fade" id="view-ranking" role="tabpanel">
+                        @if (topViewed == null || ((IEnumerable<object>)topViewed).Count() == 0)
+                        {
+                            <p class="text-muted text-center py-4 fs-8">Chưa có dữ liệu thời gian xem sản phẩm.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle table-hover">
+                                    <thead>
+                                        <tr class="fs-8 text-uppercase table-light">
+                                            <th>Sản phẩm</th>
+                                            <th class="text-end">Thời gian xem</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="fs-7">
+                                        @foreach (var item in topViewed)
+                                        {
+                                            var seconds = item.TotalSeconds;
+                                            var displayTime = seconds >= 60 ? $"{(seconds / 60.0):N1} phút" : $"{seconds} giây";
+                                            <tr>
+                                                <td class="fw-bold text-dark">@item.ProductName</td>
+                                                <td class="text-end text-success fw-bold">@displayTime</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Tab 3: Add to Cart Ranking -->
+                    <div class="tab-pane fade" id="cart-ranking" role="tabpanel">
+                        @if (topAdded == null || ((IEnumerable<object>)topAdded).Count() == 0)
+                        {
+                            <p class="text-muted text-center py-4 fs-8">Chưa có lượt thêm giỏ hàng được ghi nhận.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle table-hover">
+                                    <thead>
+                                        <tr class="fs-8 text-uppercase table-light">
+                                            <th>Sản phẩm</th>
+                                            <th class="text-end">Lượt thêm giỏ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="fs-7">
+                                        @foreach (var item in topAdded)
+                                        {
+                                            <tr>
+                                                <td class="fw-bold text-dark">@item.ProductName</td>
+                                                <td class="text-end text-warning fw-bold">@item.Count.ToString("N0") lần</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DANH SÁCH LỊCH SỬ HOẠT ĐỘNG GẦN ĐÂY -->
+    <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+        <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2"><i class="bi bi-clock-history me-2 text-secondary"></i>Nhật Ký Hành Vi Thời Gian Thực (Mới Nhất)</h5>
+        
+        @if (Model == null || !Model.Any())
+        {
+            <div class="text-center py-5">
+                <i class="bi bi-inbox fs-2 text-muted"></i>
+                <p class="text-muted fs-7 mt-3">Chưa có hoạt động lưu vết nào được ghi nhận trên hệ thống!</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle table-hover">
+                    <thead class="table-light fs-8 text-uppercase tracking-wider">
+                        <tr>
+                            <th>Khách hàng / Session</th>
+                            <th>Sản phẩm tương tác</th>
+                            <th>Loại hành vi</th>
+                            <th class="text-center">Chi tiết trị</th>
+                            <th class="text-end">Thời điểm</th>
+                        </tr>
+                    </thead>
+                    <tbody class="fs-7">
+                        @foreach (var log in Model)
+                        {
+                            <tr>
+                                <td>
+                                    @if (log.User != null)
+                                    {
+                                        <span class="fw-bold text-dark"><i class="bi bi-person-fill me-1 text-primary"></i>@log.User.FullName</span>
+                                        <span class="text-muted fs-9 d-block">ID: @log.UserId - VIP: @log.User.VipLevel</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted"><i class="bi bi-person-dash-fill me-1 text-muted"></i>Ẩn danh (Guest)</span>
+                                        <span class="text-muted fs-9 d-block text-truncate" style="max-width: 150px;" title="@log.SessionId">Session: @log.SessionId</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="fw-bold text-dark">@log.Product?.Name</span>
+                                    <span class="text-muted fs-9 d-block">Mã SP: #@log.ProductId</span>
+                                </td>
+                                <td>
+                                    @if (log.ActionType == "Click")
+                                    {
+                                        <span class="badge bg-info-subtle text-info text-uppercase py-1 px-2 border border-info-subtle">Click Xem</span>
+                                    }
+                                    else if (log.ActionType == "ViewTime")
+                                    {
+                                        <span class="badge bg-success-subtle text-success text-uppercase py-1 px-2 border border-success-subtle">Đọc Chi Tiết</span>
+                                    }
+                                    else if (log.ActionType == "AddToCart")
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning text-uppercase py-1 px-2 border border-warning-subtle">Thêm Vào Giỏ</span>
+                                    }
+                                </td>
+                                <td class="text-center fw-bold">
+                                    @if (log.ActionType == "ViewTime")
+                                    {
+                                        <span>@log.ActionValue giây</span>
+                                    }
+                                    else
+                                    {
+                                        <span>+@log.ActionValue</span>
+                                    }
+                                </td>
+                                <td class="text-end text-muted">
+                                    @log.CreatedDate.ToString("dd/MM/yyyy HH:mm:ss")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        $(document).ready(function () {
+            // Chuẩn bị dữ liệu vẽ biểu đồ tương quan Click vs AddToCart
+            var totalClicks = @totalClicks;
+            var totalAddtoCarts = @totalAddtoCarts;
+
+            var ctx = document.getElementById('behaviorShareChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Click mở sản phẩm', 'Thêm vào giỏ hàng'],
+                    datasets: [{
+                        data: [totalClicks, totalAddtoCarts],
+                        backgroundColor: ['#0dcaf0', '#ffc107'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    family: 'Outfit',
+                                    size: 11
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+}
+

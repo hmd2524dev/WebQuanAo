@@ -1,0 +1,469 @@
+@model IEnumerable<WebQuanAo.Models.Order>
+@{
+    ViewData["Title"] = "Quản Lý Đơn Hàng - Admin";
+    var statusFilter = ViewBag.StatusFilter as string;
+    var searchQuery = ViewBag.SearchQuery as string;
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-bag-check-fill me-2 text-danger"></i>Hệ Thống Duyệt & Quản Lý Đơn Hàng</h2>
+            <p class="text-muted fs-7 m-0">Xem danh sách, tìm kiếm và thay đổi trạng thái giao nhận đơn hàng trực tiếp.</p>
+        </div>
+        <div class="mt-3 mt-md-0">
+            <a asp-controller="AdminDashboard" asp-action="Index" class="btn btn-outline-dark px-4 py-2 text-uppercase tracking-wider fs-7"><i class="bi bi-arrow-left me-2"></i>Bảng điều khiển</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- THANH TÌM KIẾM ĐƠN HÀNG THÔNG MINH CÓ GỢI Ý -->
+    <div class="card border-0 shadow-sm rounded-3 p-4 mb-4 bg-white">
+        <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-3 fs-7"><i class="bi bi-search me-2 text-primary"></i>Tìm kiếm nhanh đơn hàng</h5>
+        <form method="get" asp-controller="AdminOrder" asp-action="Orders" class="position-relative search-order-form" autocomplete="off">
+            <input type="hidden" name="statusFilter" value="@statusFilter" />
+            <div class="input-group">
+                <input type="text" id="order-search-input" name="searchQuery" class="form-control py-2 px-3 border-dark" placeholder="Nhập mã đơn hàng (vd: 5) hoặc số điện thoại, tên khách hàng..." value="@searchQuery" style="font-size: 0.9rem;">
+                <button class="btn btn-dark px-4 py-2 text-uppercase tracking-wider fs-7" type="submit"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+                @if (!string.IsNullOrEmpty(searchQuery))
+                {
+                    <a asp-controller="AdminOrder" asp-action="Orders" asp-route-statusFilter="@statusFilter" class="btn btn-outline-secondary d-flex align-items-center"><i class="bi bi-x-circle me-1"></i>Xóa lọc</a>
+                }
+            </div>
+            <!-- Bảng gợi ý tự động hiển thị dưới ô nhập liệu -->
+            <div id="order-suggestions-box" class="search-suggestions-dropdown shadow border rounded-3 bg-white" style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1050; margin-top: 5px; max-height: 300px; overflow-y: auto;"></div>
+        </form>
+    </div>
+
+    <!-- KHỐI THỐNG KÊ ĐƠN THEO TRẠNG THÁI -->
+    <div class="row g-3 mb-5 text-center text-uppercase fw-bold fs-7 tracking-wider">
+        <div class="col-6 col-md-4 col-lg">
+            <a asp-controller="AdminOrder" asp-action="Orders" asp-route-searchQuery="@searchQuery" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-3 bg-white text-dark rounded-3 hover-scale h-100 @(string.IsNullOrEmpty(statusFilter) ? "border-start border-danger border-4" : "")">
+                    <span class="text-muted fs-8">Tất cả đơn</span>
+                    <h3 class="fw-bold mt-1 text-dark">@(ViewBag.PendingCount + ViewBag.ProcessingCount + ViewBag.ShippingCount + ViewBag.CompletedCount + ViewBag.CancelledCount)</h3>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <a asp-controller="AdminOrder" asp-action="Orders" asp-route-statusFilter="Pending" asp-route-searchQuery="@searchQuery" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-3 bg-white text-dark rounded-3 hover-scale h-100 @(statusFilter == "Pending" ? "border-start border-warning border-4" : "")">
+                    <span class="text-muted fs-8 text-warning">Chờ duyệt</span>
+                    <h3 class="fw-bold mt-1 text-warning">@ViewBag.PendingCount</h3>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <a asp-controller="AdminOrder" asp-action="Orders" asp-route-statusFilter="Processing" asp-route-searchQuery="@searchQuery" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-3 bg-white text-dark rounded-3 hover-scale h-100 @(statusFilter == "Processing" ? "border-start border-info border-4" : "")">
+                    <span class="text-muted fs-8 text-info">Đang xử lý</span>
+                    <h3 class="fw-bold mt-1 text-info">@ViewBag.ProcessingCount</h3>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <a asp-controller="AdminOrder" asp-action="Orders" asp-route-statusFilter="Shipping" asp-route-searchQuery="@searchQuery" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-3 bg-white text-dark rounded-3 hover-scale h-100 @(statusFilter == "Shipping" ? "border-start border-primary border-4" : "")">
+                    <span class="text-muted fs-8 text-primary">Đang giao</span>
+                    <h3 class="fw-bold mt-1 text-primary">@ViewBag.ShippingCount</h3>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <a asp-controller="AdminOrder" asp-action="Orders" asp-route-statusFilter="Completed" asp-route-searchQuery="@searchQuery" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-3 bg-white text-dark rounded-3 hover-scale h-100 @(statusFilter == "Completed" ? "border-start border-success border-4" : "")">
+                    <span class="text-muted fs-8 text-success">Hoàn thành</span>
+                    <h3 class="fw-bold mt-1 text-success">@ViewBag.CompletedCount</h3>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <a asp-controller="AdminOrder" asp-action="Orders" asp-route-statusFilter="Cancelled" asp-route-searchQuery="@searchQuery" class="text-decoration-none d-block">
+                <div class="card border-0 shadow-sm p-3 bg-white text-dark rounded-3 hover-scale h-100 @(statusFilter == "Cancelled" ? "border-start border-secondary border-4" : "")">
+                    <span class="text-muted fs-8 text-secondary">Đã hủy</span>
+                    <h3 class="fw-bold mt-1 text-secondary">@ViewBag.CancelledCount</h3>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- DANH SÁCH ĐƠN HÀNG THỰC TẾ -->
+    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+        <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+            <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-0">
+                Danh sách đơn hàng @(string.IsNullOrEmpty(statusFilter) ? "" : $" - {statusFilter}")
+            </h5>
+            @if (!string.IsNullOrEmpty(searchQuery))
+            {
+                <span class="fs-8 text-muted">Từ khóa tìm kiếm: <strong>"@searchQuery"</strong></span>
+            }
+        </div>
+
+        @if (Model == null || !Model.Any())
+        {
+            <div class="text-center py-5">
+                <i class="bi bi-inbox fs-1 text-muted"></i>
+                <p class="text-muted fs-7 mt-3">Không tìm thấy đơn hàng nào khớp với bộ lọc hiện tại!</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle table-hover">
+                    <thead class="table-light fs-8 text-uppercase tracking-wider">
+                        <tr>
+                            <th>Mã Đơn</th>
+                            <th>Ngày đặt</th>
+                            <th>Khách hàng</th>
+                            <th>SĐT / Địa chỉ giao</th>
+                            <th class="text-end">Tổng tiền</th>
+                            <th class="text-center">Thanh toán</th>
+                            <th class="text-center">Trạng thái</th>
+                            <th class="text-end" style="min-width: 160px;">Cập nhật</th>
+                        </tr>
+                    </thead>
+                    <tbody class="fs-7">
+                        @foreach (var order in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold">
+                                    #@order.OrderId
+                                    @if (!string.IsNullOrEmpty(order.GhnOrderCode))
+                                    {
+                                        <div class="mt-1">
+                                            <a href="https://5sao.ghn.dev/tracking?code=@order.GhnOrderCode" target="_blank" class="badge bg-light text-dark border text-decoration-none" style="font-size: 0.725rem;">
+                                                <i class="bi bi-box-seam me-1 text-primary"></i>@order.GhnOrderCode
+                                            </a>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-muted">@order.OrderDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    <div class="fw-bold text-dark">@order.ReceiverName</div>
+                                    <span class="fs-8 text-muted">Tài khoản: @order.User?.Email</span>
+                                </td>
+                                <td>
+                                    <div>@order.ReceiverPhone</div>
+                                    <span class="fs-8 text-muted text-wrap d-inline-block" style="max-width: 250px;">@order.ShippingAddress</span>
+                                </td>
+                                <td class="text-end fw-bold text-dark">@order.FinalAmount.ToString("N0") VNĐ</td>
+                                <td class="text-center">
+                                    <span class="badge @(order.PaymentMethod == "COD" ? "bg-secondary" : "bg-info")">@order.PaymentMethod</span>
+                                </td>
+                                <td class="text-center">
+                                    @switch (order.Status)
+                                    {
+                                        case "Pending":
+                                            <span class="badge bg-warning text-dark text-uppercase fs-9">Chờ duyệt</span>
+                                            break;
+                                        case "Processing":
+                                            <span class="badge bg-info text-dark text-uppercase fs-9">Đang xử lý</span>
+                                            break;
+                                        case "Shipping":
+                                            <span class="badge bg-primary text-uppercase fs-9">Đang giao</span>
+                                            break;
+                                        case "Completed":
+                                            <span class="badge bg-success text-uppercase fs-9">Hoàn thành</span>
+                                            break;
+                                        case "Cancelled":
+                                            <span class="badge bg-secondary text-uppercase fs-9">Đã hủy</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex align-items-center">
+                                        <button type="button" class="btn btn-sm btn-outline-dark text-uppercase fs-9 py-1 px-2 me-1" data-bs-toggle="modal" data-bs-target="#orderModal-@order.OrderId">
+                                            <i class="bi bi-eye-fill me-1"></i>Chi tiết
+                                        </button>
+                                        <form asp-controller="AdminOrder" asp-action="UpdateOrderStatus" method="post" class="d-inline-flex gap-1 m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@order.OrderId" />
+                                            <input type="hidden" name="statusFilter" value="@statusFilter" />
+                                            <input type="hidden" name="searchQuery" value="@searchQuery" />
+                                            
+                                            @if (order.Status == "Pending")
+                                            {
+                                                <button type="submit" name="status" value="Processing" class="btn btn-sm btn-dark text-uppercase fs-9 py-1 px-2"><i class="bi bi-check2-circle me-1"></i>Duyệt đơn</button>
+                                                <button type="submit" name="status" value="Cancelled" class="btn btn-sm btn-outline-danger text-uppercase fs-9 py-1 px-2"><i class="bi bi-x-circle me-1"></i>Hủy</button>
+                                            }
+                                            else if (order.Status == "Processing")
+                                            {
+                                                @if (order.GhnDistrictId.HasValue && !string.IsNullOrEmpty(order.GhnWardCode))
+                                                {
+                                                    @if (!string.IsNullOrEmpty(order.GhnOrderCode))
+                                                    {
+                                                        <a href="/Ghn/PrintOrder?orderCode=@order.GhnOrderCode" target="_blank" class="btn btn-sm btn-outline-info text-uppercase fs-9 py-1 px-2 print-btn me-1" data-order-id="@order.OrderId">
+                                                            <i class="bi bi-printer me-1"></i>In vận đơn
+                                                        </a>
+                                                    }
+                                                    <button type="submit" name="status" value="Shipping" id="ship-btn-@order.OrderId" class="btn btn-sm btn-secondary text-white text-uppercase fs-9 py-1 px-2 me-1" disabled><i class="bi bi-truck me-1"></i>Giao hàng</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="submit" name="status" value="Shipping" class="btn btn-sm btn-primary text-white text-uppercase fs-9 py-1 px-2 me-1"><i class="bi bi-truck me-1"></i>Giao hàng</button>
+                                                }
+                                                <button type="submit" name="status" value="Cancelled" class="btn btn-sm btn-outline-danger text-uppercase fs-9 py-1 px-2"><i class="bi bi-x-circle me-1"></i>Hủy</button>
+                                            }
+                                            else if (order.Status == "Shipping")
+                                            {
+                                                <button type="submit" name="status" value="Completed" class="btn btn-sm btn-success text-white text-uppercase fs-9 py-1 px-2"><i class="bi bi-check-lg me-1"></i>Xong</button>
+                                                <button type="submit" name="status" value="Cancelled" class="btn btn-sm btn-outline-danger text-uppercase fs-9 py-1 px-2"><i class="bi bi-x-circle me-1"></i>Hủy</button>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted fs-8"><i class="bi bi-check-all me-1"></i>Đã xong</span>
+                                            }
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @foreach (var order in Model)
+            {
+                <!-- Modal Chi Tiết Đơn Hàng cho Admin -->
+                <div class="modal fade" id="orderModal-@order.OrderId" tabindex="-1" aria-labelledby="orderModalLabel-@order.OrderId" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-centered">
+                        <div class="modal-content border-0 shadow-lg">
+                            <div class="modal-header bg-dark text-white py-3">
+                                <h5 class="modal-title fw-bold text-uppercase tracking-wider fs-7" id="orderModalLabel-@order.OrderId">
+                                    <i class="bi bi-receipt me-2 text-warning"></i>Chi Tiết Đơn Hàng #@order.OrderId
+                                </h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body p-4 text-dark text-start">
+                                <div class="row g-4">
+                                    <!-- Thông tin nhận hàng -->
+                                    <div class="col-md-6 border-end">
+                                        <h6 class="fw-bold text-uppercase tracking-wider text-muted fs-8 mb-3">Thông Tin Giao Hàng</h6>
+                                        <div class="mb-2 fs-7"><strong>Người nhận:</strong> <span class="text-dark">@order.ReceiverName</span></div>
+                                        <div class="mb-2 fs-7"><strong>Số điện thoại:</strong> <span class="text-dark">@order.ReceiverPhone</span></div>
+                                        <div class="mb-2 fs-7"><strong>Địa chỉ giao:</strong> <span class="text-dark">@order.ShippingAddress</span></div>
+                                        <div class="mb-2 fs-7"><strong>Tài khoản đặt:</strong> <span class="text-muted">@order.User?.Email</span></div>
+                                        <div class="mb-2 fs-7">
+                                            <strong>VIP Level:</strong> 
+                                            <span class="badge bg-warning text-dark text-uppercase fs-9">@order.User?.VipLevel</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Thanh toán & Trạng thái -->
+                                    <div class="col-md-6">
+                                        <h6 class="fw-bold text-uppercase tracking-wider text-muted fs-8 mb-3">Thanh Toán & Trạng Thái</h6>
+                                        <div class="mb-2 fs-7"><strong>Kênh bán hàng:</strong> <span class="badge bg-secondary">@order.SalesChannel</span></div>
+                                        <div class="mb-2 fs-7"><strong>Phương thức:</strong> <span class="badge bg-info">@order.PaymentMethod</span></div>
+                                        <div class="mb-2 fs-7"><strong>Ngày đặt đơn:</strong> <span class="text-dark">@order.OrderDate.ToString("dd/MM/yyyy HH:mm")</span></div>
+                                        @if (!string.IsNullOrEmpty(order.GhnOrderCode))
+                                        {
+                                            <div class="mb-2 fs-7">
+                                                <strong>Mã vận đơn GHN:</strong>
+                                                <a href="https://5sao.ghn.dev/tracking?code=@order.GhnOrderCode" target="_blank" class="fw-bold text-primary text-decoration-none">
+                                                    @order.GhnOrderCode <i class="bi bi-box-arrow-up-right fs-9"></i>
+                                                </a>
+                                            </div>
+                                        }
+                                        <div class="mb-2 fs-7">
+                                            <strong>Trạng thái:</strong> 
+                                            @switch (order.Status)
+                                            {
+                                                case "Pending":
+                                                    <span class="badge bg-warning text-dark text-uppercase fs-9">Chờ duyệt</span>
+                                                    break;
+                                                case "Processing":
+                                                    <span class="badge bg-info text-dark text-uppercase fs-9">Đang xử lý</span>
+                                                    break;
+                                                case "Shipping":
+                                                    <span class="badge bg-primary text-uppercase fs-9">Đang giao</span>
+                                                    break;
+                                                case "Completed":
+                                                    <span class="badge bg-success text-uppercase fs-9">Hoàn thành</span>
+                                                    break;
+                                                case "Cancelled":
+                                                    <span class="badge bg-secondary text-uppercase fs-9">Đã hủy</span>
+                                                    break;
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <hr class="my-4">
+
+                                <!-- Danh sách sản phẩm -->
+                                <h6 class="fw-bold text-uppercase tracking-wider text-muted fs-8 mb-3">Danh sách sản phẩm trong đơn</h6>
+                                <div class="table-responsive">
+                                    <table class="table align-middle table-bordered mb-0">
+                                        <thead class="table-light fs-8 text-uppercase">
+                                            <tr>
+                                                <th>Sản phẩm</th>
+                                                <th class="text-center">Kích cỡ/Màu</th>
+                                                <th class="text-center">Số lượng</th>
+                                                <th class="text-end">Đơn giá</th>
+                                                <th class="text-end">Thành tiền</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="fs-7">
+                                            @foreach (var detail in order.OrderDetails)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <div class="d-flex align-items-center gap-2">
+                                                            <img src="@(string.IsNullOrEmpty(detail.Product?.ImageUrl) ? "https://placehold.co/600x750/eaeaea/1c1c1e?text=HOMME" : detail.Product.ImageUrl)" 
+                                                                 alt="@detail.Product?.Name" class="rounded border" style="width: 40px; height: 50px; object-fit: cover; flex-shrink: 0;">
+                                                            <div>
+                                                                <div class="fw-bold text-dark">@detail.Product?.Name</div>
+                                                                <span class="fs-9 text-muted">Mã: #@detail.ProductId</span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <span class="badge bg-light text-dark border">@detail.Size</span>
+                                                        <span class="badge bg-light text-dark border">@detail.Color</span>
+                                                    </td>
+                                                    <td class="text-center fw-bold fs-6 text-dark">@detail.Quantity</td>
+                                                    <td class="text-end text-dark">@detail.Price.ToString("N0")đ</td>
+                                                    <td class="text-end fw-bold text-dark">@((detail.Price * detail.Quantity).ToString("N0"))đ</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- Tóm tắt chi phí -->
+                                <div class="row justify-content-end mt-4">
+                                    <div class="col-md-6">
+                                        <div class="d-flex justify-content-between mb-2 fs-7 text-muted">
+                                            <span>Giá trị sản phẩm:</span>
+                                            <span>@order.TotalAmount.ToString("N0")đ</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-2 fs-7 text-danger">
+                                            <span>Giảm giá (VIP/Voucher):</span>
+                                            <span>-@order.DiscountAmount.ToString("N0")đ</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-2">
+                                            <span class="fw-bold text-uppercase fs-7 text-dark">Thực thu:</span>
+                                            <span class="fw-bold text-danger fs-6">@order.FinalAmount.ToString("N0") VNĐ</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer py-2">
+                                <button type="button" class="btn btn-secondary btn-sm px-4 rounded-pill" data-bs-dismiss="modal">Đóng</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            var searchInput = $('#order-search-input');
+            var suggestionsBox = $('#order-suggestions-box');
+            var debounceTimer;
+
+            searchInput.on('input', function() {
+                clearTimeout(debounceTimer);
+                var query = $(this).val().trim();
+
+                if (query.length < 1) {
+                    suggestionsBox.hide().empty();
+                    return;
+                }
+
+                debounceTimer = setTimeout(function() {
+                    $.ajax({
+                        url: '/Admin/GetOrderSuggestions',
+                        type: 'GET',
+                        data: { q: query },
+                        success: function(data) {
+                            suggestionsBox.empty();
+
+                            if (data && data.length > 0) {
+                                var html = '<div class="list-group list-group-flush rounded-3 overflow-hidden shadow-sm">';
+                                $.each(data, function(index, item) {
+                                    var badgeColor = 'bg-secondary';
+                                    var statusText = 'Đã hủy';
+                                    if (item.status === 'Pending') { badgeColor = 'bg-warning text-dark'; statusText = 'Chờ duyệt'; }
+                                    else if (item.status === 'Processing') { badgeColor = 'bg-info text-dark'; statusText = 'Đang xử lý'; }
+                                    else if (item.status === 'Shipping') { badgeColor = 'bg-primary'; statusText = 'Đang giao'; }
+                                    else if (item.status === 'Completed') { badgeColor = 'bg-success'; statusText = 'Hoàn thành'; }
+
+                                    html += '<a href="#" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2 px-3 border-0 order-suggestion-item" data-id="' + item.orderId + '">' +
+                                                '<div class="flex-grow-1 overflow-hidden" style="line-height: 1.3;">' +
+                                                    '<div class="fw-bold text-dark fs-8">Đơn hàng #' + item.orderId + '</div>' +
+                                                    '<span class="fs-9 text-muted"><i class="bi bi-person me-1"></i>' + item.receiverName + ' (' + item.receiverPhone + ')</span>' +
+                                                '</div>' +
+                                                '<div class="text-end ms-2" style="flex-shrink: 0;">' +
+                                                    '<span class="badge ' + badgeColor + ' fs-9 text-uppercase py-1 px-2 d-block mb-1">' + statusText + '</span>' +
+                                                    '<span class="fw-bold text-dark fs-8">' + formatMoney(item.finalAmount) + 'đ</span>' +
+                                                '</div>' +
+                                            '</a>';
+                                });
+                                html += '</div>';
+                                suggestionsBox.html(html).show();
+                            } else {
+                                suggestionsBox.html('<div class="p-3 text-center text-muted fs-8"><i class="bi bi-search me-1"></i>Không tìm thấy đơn hàng nào!</div>').show();
+                            }
+                        }
+                    });
+                }, 250);
+            });
+
+            // Khi click vào 1 gợi ý
+            $(document).on('click', '.order-suggestion-item', function(e) {
+                e.preventDefault();
+                var orderId = $(this).data('id');
+                searchInput.val(orderId);
+                suggestionsBox.hide().empty();
+                searchInput.closest('form').submit(); // Submit luôn
+            });
+
+            // Đóng hộp gợi ý khi click ra ngoài
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('#order-search-input, #order-suggestions-box').length) {
+                    suggestionsBox.hide();
+                }
+            });
+
+            searchInput.on('focus', function() {
+                if ($(this).val().trim().length >= 1) {
+                    suggestionsBox.show();
+                }
+            });
+
+            // Kích hoạt nút Giao hàng sau khi click "In vận đơn"
+            $(document).on('click', '.print-btn', function() {
+                var orderId = $(this).data('order-id');
+                var shipBtn = $('#ship-btn-' + orderId);
+                if (shipBtn.length) {
+                    shipBtn.removeAttr('disabled');
+                    shipBtn.removeClass('btn-secondary').addClass('btn-primary');
+                }
+            });
+
+            function formatMoney(num) {
+                return num.toString().replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
+            }
+        });
+    </script>
+}
+

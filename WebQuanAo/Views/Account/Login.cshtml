@@ -1,0 +1,58 @@
+@{
+    ViewData["Title"] = "Đăng Nhập";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center py-5">
+        <div class="col-md-5">
+            <div class="card border-0 shadow-lg p-5 rounded-4 bg-white text-dark">
+                <div class="text-center mb-4">
+                    <h2 class="fw-extrabold text-uppercase tracking-widest mb-1" style="font-size: 2.2rem; letter-spacing: 0.3rem;">HOMME</h2>
+                    <p class="text-muted text-uppercase tracking-wider fs-7">Đăng nhập tài khoản của bạn</p>
+                </div>
+
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2 text-center fs-7" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> @ViewBag.Error
+                    </div>
+                }
+
+                <form asp-controller="Account" asp-action="Login" method="post" class="mt-4">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label fw-bold text-muted text-uppercase fs-7">Địa chỉ Email</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-transparent border-end-0 border-dark-subtle"><i class="bi bi-envelope text-muted"></i></span>
+                            <input type="email" id="email" name="email" class="form-control form-control-luxury border-start-0 ps-1" placeholder="email@viethung.com" required value="hungnv@gmail.com" />
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <label for="password" class="form-label fw-bold text-muted text-uppercase fs-7">Mật khẩu</label>
+                            <a href="#" class="text-dark text-decoration-underline fs-7">Quên mật khẩu?</a>
+                        </div>
+                        <div class="input-group">
+                            <span class="input-group-text bg-transparent border-end-0 border-dark-subtle"><i class="bi bi-lock text-muted"></i></span>
+                            <input type="password" id="password" name="password" class="form-control form-control-luxury border-start-0 ps-1" placeholder="******" required value="123456" />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-luxury w-100 py-3 mt-2"><i class="bi bi-box-arrow-in-right me-2"></i> ĐĂNG NHẬP</button>
+                </form>
+
+                <div class="bg-light p-3 rounded-3 mt-4 text-center">
+                    <p class="mb-1 fw-bold fs-7 text-dark"><i class="bi bi-info-circle me-1"></i> TÀI KHOẢN MOCK CÓ SẴN:</p>
+                    <p class="mb-0 fs-7 text-muted">Email: <strong>hungnv@gmail.com</strong> | Mật khẩu: <strong>123456</strong></p>
+                </div>
+
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted">Chưa có tài khoản? </span>
+                    <a asp-controller="Account" asp-action="Register" class="text-dark fw-bold text-decoration-underline">Đăng ký ngay</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

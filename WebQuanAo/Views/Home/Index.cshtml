@@ -1,0 +1,514 @@
+@model IEnumerable<WebQuanAo.Models.Product>
+@{
+    ViewData["Title"] = "HOMME - Thời Trang Nam Cao Cấp";
+    var categories = ViewBag.Categories as List<WebQuanAo.Models.Category>;
+    var brands = ViewBag.Brands as List<WebQuanAo.Models.Brand>;
+    var selectedCategoryId = ViewBag.SelectedCategoryId as int?;
+    var selectedBrandId = ViewBag.SelectedBrandId as int?;
+    var minPrice = ViewBag.MinPrice as decimal?;
+    var maxPrice = ViewBag.MaxPrice as decimal?;
+    var selectedSize = ViewBag.SelectedSize as string;
+    var selectedColor = ViewBag.SelectedColor as string;
+    var sortBy = ViewBag.SortBy as string;
+}
+
+<!-- HERO BANNER -->
+<section class="hero-banner mb-5">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6 z-3">
+                <span class="text-uppercase tracking-wider text-muted fw-bold d-block mb-2">New Collection 2026</span>
+                <h1 class="hero-title">Bản Sắc<br>Đàn Ông Hiện Đại</h1>
+                <p class="hero-subtitle mb-4">
+                    Khám phá những thiết kế thời trang tối giản nhưng đầy lịch lãm. Chất liệu tự nhiên, phom dáng chuẩn mực nâng tầm khí chất nam giới.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="#shop-section" class="btn btn-luxury">Mua Ngay</a>
+                    <a href="#brand-section" class="btn btn-luxury-outline text-white border-white">Thương Hiệu</a>
+                </div>
+            </div>
+            <div class="col-lg-6 d-none d-lg-block position-relative">
+                <div class="d-flex justify-content-end">
+                    <img src="https://images.unsplash.com/photo-1490114538077-0a7f8cb49891?w=600" alt="Hero model" class="img-fluid rounded-4 shadow-lg" style="max-height: 500px; width: 85%; object-fit: cover;">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- EXQUISITE VOUCHER CENTER -->
+<section class="container mb-5">
+    <div class="card border-0 shadow-sm p-4 rounded-4 bg-white">
+        <div class="d-flex align-items-center gap-2 mb-4 border-bottom pb-2">
+            <h5 class="fw-bold text-uppercase tracking-wider text-dark m-0">
+                <i class="bi bi-gift-fill me-2 text-danger"></i>Trung tâm ưu đãi - Săn Deal Siêu Đỉnh
+            </h5>
+            <span class="badge bg-danger text-uppercase fs-9 py-1 px-2">HOT</span>
+        </div>
+        <div class="row g-3">
+            @if (ViewBag.ActiveVouchers != null && ((List<WebQuanAo.Models.Voucher>)ViewBag.ActiveVouchers).Any())
+            {
+                foreach (var voucher in (List<WebQuanAo.Models.Voucher>)ViewBag.ActiveVouchers)
+                {
+                    <div class="col-md-4">
+                        <div class="coupon-card shadow-sm border d-flex rounded-3 bg-light overflow-hidden transition-smooth hover-scale" style="height: 120px;">
+                            <div class="coupon-left bg-dark text-white p-3 d-flex flex-column align-items-center justify-content-center text-center" style="width: 110px; border-right: 2px dashed #ccc; flex-shrink: 0;">
+                                <i class="bi bi-ticket-perforated fs-3 mb-1 text-warning"></i>
+                                <span class="fw-bold fs-7">
+                                    @if (voucher.DiscountAmount.HasValue)
+                                    {
+                                        @($"{voucher.DiscountAmount.Value / 1000}K")
+                                    }
+                                    else if (voucher.DiscountPercent.HasValue)
+                                    {
+                                        @($"{voucher.DiscountPercent.Value}%")
+                                    }
+                                </span>
+                                <span class="fs-9 text-uppercase tracking-widest text-muted">Giảm</span>
+                            </div>
+                            <div class="coupon-right p-3 flex-grow-1 d-flex flex-column justify-content-between">
+                                <div style="line-height: 1.2;">
+                                    <h6 class="fw-bold text-dark mb-1">Mã: <span class="text-danger fw-extrabold fs-6">@voucher.Code</span></h6>
+                                    <p class="text-muted fs-8 mb-0">Đơn tối thiểu: <strong>@voucher.MinOrderAmount.ToString("N0")đ</strong></p>
+                                    <p class="text-muted fs-8 mb-0">Hạn dùng: @voucher.ExpiryDate.ToString("dd/MM")</p>
+                                </div>
+                                <div class="text-end">
+                                    <button class="btn btn-sm btn-dark text-uppercase fs-9 tracking-wider py-1 px-3" onclick="copyVoucherCode('@voucher.Code')">Sao chép</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="col-12 text-center text-muted py-3">
+                    <p class="m-0 fs-7">Hiện tại không có chương trình khuyến mãi nào đang chạy. Quay lại sau nhé!</p>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- BRAND LOGO BAR -->
+<section id="brand-section" class="container mb-5 text-center">
+    <div class="bg-light py-4 px-5 rounded-4 shadow-sm">
+        <h6 class="text-uppercase text-muted fw-bold tracking-widest mb-4 fs-7">Đối tác thương hiệu toàn cầu</h6>
+        <div class="row align-items-center justify-content-center gy-3">
+            @if (brands != null)
+            {
+                foreach (var brand in brands)
+                {
+                    <div class="col-6 col-md-3">
+                        <a asp-action="Index" asp-route-brandId="@brand.BrandId" class="text-decoration-none">
+                            <div class="bg-white p-3 rounded shadow-sm border border-light border-2 d-flex flex-column align-items-center justify-content-center transition-smooth hover-scale">
+                                <span class="fw-bold fs-5 text-dark">@brand.Name</span>
+                                <span class="fs-8 text-muted mt-1 text-uppercase tracking-wider">Xem trang phục</span>
+                            </div>
+                        </a>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</section>
+
+<!-- MAIN SHOPPING AREA -->
+<section id="shop-section" class="container py-4">
+    <div class="row g-5">
+        
+        <!-- BỘ LỌC BÊN TRÁI (SIDEBAR FILTERS) -->
+        <div class="col-lg-3">
+            <div class="card border-0 shadow-sm p-4 rounded-3 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+                    <h5 class="fw-bold text-uppercase tracking-wider m-0 fs-6"><i class="bi bi-funnel-fill me-2"></i>Bộ lọc tìm kiếm</h5>
+                    <a asp-action="Index" class="text-dark fs-7 text-decoration-underline">Xóa lọc</a>
+                </div>
+
+                <form asp-action="Index" method="get" id="filterForm">
+                    <input type="hidden" name="searchString" value="@ViewBag.SearchString" />
+
+                    <!-- Lọc theo Danh mục -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-uppercase tracking-wider text-muted fs-8 mb-2">Danh mục sản phẩm</label>
+                        <select name="categoryId" class="form-select form-control-luxury fs-7">
+                            <option value="">Tất cả danh mục</option>
+                            @if (categories != null)
+                            {
+                                foreach (var cat in categories)
+                                {
+                                    <!option value="@cat.CategoryId" @(selectedCategoryId == cat.CategoryId ? "selected" : "")>@cat.Name</!option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Lọc theo Thương hiệu -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-uppercase tracking-wider text-muted fs-8 mb-2">Thương hiệu</label>
+                        <select name="brandId" class="form-select form-control-luxury fs-7">
+                            <option value="">Tất cả thương hiệu</option>
+                            @if (brands != null)
+                            {
+                                foreach (var brand in brands)
+                                {
+                                    <!option value="@brand.BrandId" @(selectedBrandId == brand.BrandId ? "selected" : "")>@brand.Name</!option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Sắp xếp: đã chuyển lên thanh ngang phía trên lưới sản phẩm -->
+
+                    <!-- Lọc khoảng giá -->
+                    <div class="mb-4 position-relative">
+                        <label class="form-label fw-bold text-uppercase tracking-wider text-muted fs-8 mb-2">Khoảng giá (VNĐ)</label>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="number" id="minPriceInput" name="minPrice" class="form-control form-control-luxury fs-7 price-input" placeholder="Từ" value="@(minPrice.HasValue ? minPrice.Value.ToString("0") : "")" autocomplete="off">
+                            </div>
+                            <div class="col-6">
+                                <input type="number" id="maxPriceInput" name="maxPrice" class="form-control form-control-luxury fs-7 price-input" placeholder="Đến" value="@(maxPrice.HasValue ? maxPrice.Value.ToString("0") : "")" autocomplete="off">
+                            </div>
+                        </div>
+
+                        <!-- Bảng Gợi ý Khoảng giá -->
+                        <div id="priceSuggestionsPanel" class="price-suggestions-card shadow-sm border rounded-3 bg-white p-2 position-absolute w-100 mt-1 d-none" style="z-index: 1000;">
+                            <span class="text-muted fs-8 fw-bold px-2 py-1 d-block border-bottom mb-1 text-uppercase">Gợi ý khoảng giá</span>
+                            <a href="javascript:void(0)" class="dropdown-item fs-7 px-2 py-1.5 rounded text-dark d-block" onclick="setPriceRange('', 200000)">Dưới 200.000đ</a>
+                            <a href="javascript:void(0)" class="dropdown-item fs-7 px-2 py-1.5 rounded text-dark d-block" onclick="setPriceRange(200000, 500000)">200.000đ - 500.000đ</a>
+                            <a href="javascript:void(0)" class="dropdown-item fs-7 px-2 py-1.5 rounded text-dark d-block" onclick="setPriceRange(500000, 1000000)">500.000đ - 1.000.000đ</a>
+                            <a href="javascript:void(0)" class="dropdown-item fs-7 px-2 py-1.5 rounded text-dark d-block" onclick="setPriceRange(1000000, '')">Trên 1.000.000đ</a>
+                        </div>
+                    </div>
+
+                    <!-- Lọc theo Kích thước (Size) -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-uppercase tracking-wider text-muted fs-8 mb-2">Kích cỡ (Size)</label>
+                        <input type="hidden" name="size" id="filterSize" value="@selectedSize" />
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var sz in new[] { "S", "M", "L", "XL", "XXL", "28", "29", "30", "31", "32" })
+                            {
+                                <button type="button" class="option-selector-btn fs-8 py-1 px-2 @(selectedSize == sz ? "selected" : "")" 
+                                        style="height: 35px; min-width: 35px;"
+                                        onclick="applyFilterSize('@sz', this)">
+                                    @sz
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Lọc theo Màu sắc -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-uppercase tracking-wider text-muted fs-8 mb-2">Màu sắc</label>
+                        <input type="hidden" name="color" id="filterColor" value="@selectedColor" />
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var cl in new[] { "Trắng", "Đen", "Xám", "Khaki", "Xanh", "Nâu" })
+                            {
+                                <button type="button" class="option-selector-btn fs-8 py-1 px-2 @(selectedColor == cl ? "selected" : "")" 
+                                        style="height: 35px;"
+                                        onclick="applyFilterColor('@cl', this)">
+                                    @cl
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-luxury w-100 py-2 fs-7 mt-3"><i class="bi bi-funnel me-2"></i>Áp dụng lọc</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- LƯỚI HIỂN THỊ SẢN PHẨM BÊN PHẢI -->
+        <div class="col-lg-9">
+            <!-- THANH LỌC SẮP XẾP NGANG -->
+            <div class="sort-bar-wrapper mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h3 class="fw-bold m-0 fs-5 text-uppercase">Bộ Sưu Tập Trang Phục</h3>
+                        <span class="text-muted fs-7">Tìm thấy @Model.Count() sản phẩm phù hợp</span>
+                    </div>
+                </div>
+
+                <!-- Pill Buttons Sắp Xếp -->
+                <div class="sort-pill-bar d-flex align-items-center flex-wrap gap-2 p-3 rounded-3 bg-white border shadow-sm">
+                    <span class="text-muted fw-bold fs-8 text-uppercase tracking-wider me-1 d-none d-sm-inline"
+                          style="white-space:nowrap;"><i class="bi bi-sliders me-1"></i>Sắp xếp:</span>
+
+                    @{
+                        var currentSort = ViewBag.SortBy as string ?? "newest";
+                        var sortOptions = new[]
+                        {
+                            new { Value = "featured",   Label = "Nổi bật",   Icon = "bi-star-fill",         Color = "#f59e0b" },
+                            new { Value = "bestseller", Label = "Bán chạy",  Icon = "bi-fire",               Color = "#ef4444" },
+                            new { Value = "sale",       Label = "Giảm giá",  Icon = "bi-tag-fill",           Color = "#10b981" },
+                            new { Value = "newest",     Label = "Mới nhất",  Icon = "bi-lightning-fill",     Color = "#6366f1" },
+                            new { Value = "price_asc",  Label = "Giá thấp",  Icon = "bi-sort-numeric-up",   Color = "#0ea5e9" },
+                            new { Value = "price_desc", Label = "Giá cao",   Icon = "bi-sort-numeric-down", Color = "#8b5cf6" }
+                        };
+                    }
+
+                    @foreach (var opt in sortOptions)
+                    {
+                        var isActive = currentSort == opt.Value || (opt.Value == "newest" && string.IsNullOrEmpty(currentSort));
+                        <a href="@Url.Action("Index", "Home", new { 
+                                   categoryId = ViewBag.SelectedCategoryId, 
+                                   brandId    = ViewBag.SelectedBrandId,
+                                   minPrice   = ViewBag.MinPrice,
+                                   maxPrice   = ViewBag.MaxPrice,
+                                   size       = ViewBag.SelectedSize,
+                                   color      = ViewBag.SelectedColor,
+                                   searchString = ViewBag.SearchString,
+                                   sortBy     = opt.Value })"
+                           class="sort-pill @(isActive ? "sort-pill-active" : "")"
+                           style="@(isActive ? $"--pill-color:{opt.Color};" : "")"
+                           title="Sắp xếp: @opt.Label">
+                            <i class="bi @opt.Icon me-1"></i>@opt.Label
+                        </a>
+                    }
+                </div>
+            </div>
+
+            @if (Model == null || !Model.Any())
+            {
+                <div class="text-center py-5 border rounded-4 bg-white shadow-sm">
+                    <i class="bi bi-search fs-1 text-muted"></i>
+                    <h4 class="mt-3 text-muted">Không tìm thấy sản phẩm nào!</h4>
+                    <p class="text-muted">Hãy thử chọn lại khoảng giá, màu sắc hoặc danh mục lọc khác.</p>
+                    <a asp-action="Index" class="btn btn-luxury mt-3">Xóa toàn bộ lọc</a>
+                </div>
+            }
+            else
+            {
+                <div class="row g-4">
+                    @foreach (var product in Model)
+                    {
+                        <div class="col-lg-4 col-sm-6">
+                            <div class="product-card">
+                                <div class="product-image-container">
+                                    @if (product.DiscountPrice.HasValue)
+                                    {
+                                        <span class="product-badge bg-danger">Sale</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="product-badge">New</span>
+                                    }
+                                    <a asp-controller="Product" asp-action="Details" asp-route-id="@product.ProductId">
+                                        <img src="@(string.IsNullOrEmpty(product.ImageUrl) ? "https://placehold.co/400x500/eaeaea/1c1c1e?text=HOMME" : product.ImageUrl)" 
+                                             alt="@product.Name" class="product-image">
+                                    </a>
+                                </div>
+                                <div class="product-card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="product-category">@product.Category?.Name</span>
+                                        <span class="fs-8 fw-bold text-muted text-uppercase tracking-wider">@product.Brand?.Name</span>
+                                    </div>
+                                    <h3 class="product-title">
+                                        <a asp-controller="Product" asp-action="Details" asp-route-id="@product.ProductId">@product.Name</a>
+                                    </h3>
+                                    
+                                    <div class="d-flex justify-content-between align-items-end mt-3">
+                                        <div class="d-flex align-items-baseline gap-1 flex-wrap" style="max-width: 70%;">
+                                            @if (product.DiscountPrice.HasValue)
+                                            {
+                                                <span class="product-price text-danger text-nowrap me-1">@product.DiscountPrice.Value.ToString("N0") VNĐ</span>
+                                                <span class="text-muted text-decoration-line-through text-nowrap fs-8">@product.Price.ToString("N0") VNĐ</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="product-price text-nowrap">@product.Price.ToString("N0") VNĐ</span>
+                                            }
+                                        </div>
+                                        <a asp-controller="Product" asp-action="Details" asp-route-id="@product.ProductId" class="btn btn-sm btn-outline-dark px-2 py-1 text-nowrap flex-shrink-0">
+                                            Chi tiết <i class="bi bi-arrow-right"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- PHÂN TRANG (PAGINATION) -->
+                @if (ViewBag.TotalPages > 1)
+                {
+                    <div class="d-flex justify-content-center mt-5">
+                        <nav aria-label="Page navigation">
+                            <ul class="pagination pagination-luxury">
+                                @if (ViewBag.CurrentPage > 1)
+                                {
+                                    <li class="page-item">
+                                        <a class="page-link" href="@Url.Action("Index", "Home", new { 
+                                            categoryId = ViewBag.SelectedCategoryId, 
+                                            brandId    = ViewBag.SelectedBrandId,
+                                            minPrice   = ViewBag.MinPrice,
+                                            maxPrice   = ViewBag.MaxPrice,
+                                            size       = ViewBag.SelectedSize,
+                                            color      = ViewBag.SelectedColor,
+                                            searchString = ViewBag.SearchString,
+                                            sortBy     = ViewBag.SortBy,
+                                            page       = ViewBag.CurrentPage - 1 })" aria-label="Previous">
+                                            <span aria-hidden="true">&laquo;</span>
+                                        </a>
+                                    </li>
+                                }
+                                else
+                                {
+                                    <li class="page-item disabled">
+                                        <span class="page-link">&laquo;</span>
+                                    </li>
+                                }
+
+                                @for (int p = 1; p <= ViewBag.TotalPages; p++)
+                                {
+                                    var isActive = p == ViewBag.CurrentPage;
+                                    <li class="page-item @(isActive ? "active" : "")">
+                                        <a class="page-link" href="@Url.Action("Index", "Home", new { 
+                                            categoryId = ViewBag.SelectedCategoryId, 
+                                            brandId    = ViewBag.SelectedBrandId,
+                                            minPrice   = ViewBag.MinPrice,
+                                            maxPrice   = ViewBag.MaxPrice,
+                                            size       = ViewBag.SelectedSize,
+                                            color      = ViewBag.SelectedColor,
+                                            searchString = ViewBag.SearchString,
+                                            sortBy     = ViewBag.SortBy,
+                                            page       = p })">@p</a>
+                                    </li>
+                                }
+
+                                @if (ViewBag.CurrentPage < ViewBag.TotalPages)
+                                {
+                                    <li class="page-item">
+                                        <a class="page-link" href="@Url.Action("Index", "Home", new { 
+                                            categoryId = ViewBag.SelectedCategoryId, 
+                                            brandId    = ViewBag.SelectedBrandId,
+                                            minPrice   = ViewBag.MinPrice,
+                                            maxPrice   = ViewBag.MaxPrice,
+                                            size       = ViewBag.SelectedSize,
+                                            color      = ViewBag.SelectedColor,
+                                            searchString = ViewBag.SearchString,
+                                            sortBy     = ViewBag.SortBy,
+                                            page       = ViewBag.CurrentPage + 1 })" aria-label="Next">
+                                            <span aria-hidden="true">&raquo;</span>
+                                        </a>
+                                    </li>
+                                }
+                                else
+                                {
+                                    <li class="page-item disabled">
+                                        <span class="page-link">&raquo;</span>
+                                    </li>
+                                }
+                            </ul>
+                        </nav>
+                    </div>
+                }
+            }
+        </div>
+
+    </div>
+</section>
+
+<!-- BENEFITS SECTION -->
+<section class="bg-light py-5 mt-5 rounded-4">
+    <div class="container py-4">
+        <div class="row g-4 text-center">
+            <div class="col-md-4">
+                <div class="p-3">
+                    <i class="bi bi-truck fs-1 mb-3 text-dark"></i>
+                    <h5 class="fw-bold text-uppercase">Vận chuyển nhanh chóng</h5>
+                    <p class="text-muted">Miễn phí giao hàng cho hóa đơn từ 1.000.000đ trên toàn quốc.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3">
+                    <i class="bi bi-arrow-left-right fs-1 mb-3 text-dark"></i>
+                    <h5 class="fw-bold text-uppercase">Đổi trả cực dễ</h5>
+                    <p class="text-muted">Hỗ trợ đổi trả sản phẩm trong vòng 7 ngày nếu không vừa size.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3">
+                    <i class="bi bi-shield-check fs-1 mb-3 text-dark"></i>
+                    <h5 class="fw-bold text-uppercase">Chất lượng cao cấp</h5>
+                    <p class="text-muted">Cam kết 100% chính hãng, chất liệu tuyển chọn khắt khe nhất.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        function copyVoucherCode(code) {
+            navigator.clipboard.writeText(code).then(function() {
+                alert('Đã sao chép mã giảm giá: ' + code + '\nBạn có thể dán mã này tại trang thanh toán đơn hàng!');
+            }, function() {
+                var tempInput = document.createElement("input");
+                tempInput.value = code;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand("copy");
+                document.body.removeChild(tempInput);
+                alert('Đã sao chép mã giảm giá: ' + code);
+            });
+        }
+
+        function applyFilterSize(size, btn) {
+            var hidden = document.getElementById('filterSize');
+            if (hidden.value === size) {
+                hidden.value = "";
+                btn.classList.remove('selected');
+            } else {
+                hidden.value = size;
+                var parent = btn.parentElement;
+                var buttons = parent.getElementsByClassName('option-selector-btn');
+                for (var i = 0; i < buttons.length; i++) {
+                    buttons[i].classList.remove('selected');
+                }
+                btn.classList.add('selected');
+            }
+        }
+
+        function applyFilterColor(color, btn) {
+            var hidden = document.getElementById('filterColor');
+            if (hidden.value === color) {
+                hidden.value = "";
+                btn.classList.remove('selected');
+            } else {
+                hidden.value = color;
+                var parent = btn.parentElement;
+                var buttons = parent.getElementsByClassName('option-selector-btn');
+                for (var i = 0; i < buttons.length; i++) {
+                    buttons[i].classList.remove('selected');
+                }
+                btn.classList.add('selected');
+            }
+        }
+
+        // JS cho gợi ý khoảng giá
+        function setPriceRange(min, max) {
+            document.getElementById('minPriceInput').value = min;
+            document.getElementById('maxPriceInput').value = max;
+            document.getElementById('priceSuggestionsPanel').classList.add('d-none');
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var priceInputs = document.querySelectorAll('.price-input');
+            var panel = document.getElementById('priceSuggestionsPanel');
+
+            priceInputs.forEach(function(input) {
+                input.addEventListener('focus', function() {
+                    panel.classList.remove('d-none');
+                });
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.price-input') && !e.target.closest('#priceSuggestionsPanel')) {
+                    panel.classList.add('d-none');
+                }
+            });
+        });
+    </script>
+}

@@ -1,0 +1,496 @@
+@model WebQuanAo.Models.Product
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@{
+    ViewData["Title"] = Model.Name + " - Chi Tiết Sản Phẩm";
+    var related = ViewBag.RelatedProducts as List<WebQuanAo.Models.Product>;
+    var reviews = ViewBag.Reviews as List<WebQuanAo.Models.ProductReview>;
+    
+    // Lấy danh sách size và màu sắc duy nhất từ các biến thể của sản phẩm
+    var sizesList = Model.ProductVariants.Select(v => v.Size).Distinct().ToArray();
+    var colorsList = Model.ProductVariants.Select(v => v.Color).Distinct().ToArray();
+
+    // Tính điểm đánh giá trung bình
+    double avgRating = reviews != null && reviews.Any() ? reviews.Average(r => r.Rating) : 5.0;
+    int reviewsCount = reviews != null ? reviews.Count : 0;
+    var isLoggedIn = HttpContextAccessor.HttpContext?.Session.GetInt32("UserId") != null;
+}
+
+<div class="container py-5">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-dark text-decoration-none">Cửa hàng</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" asp-route-categoryId="@Model.CategoryId" class="text-dark text-decoration-none">@Model.Category?.Name</a></li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">@Model.Name</li>
+        </ol>
+    </nav>
+
+    <div class="row g-5">
+        <!-- Ảnh sản phẩm -->
+        <div class="col-md-6">
+            <div class="product-detail-img-wrapper">
+                <img src="@(string.IsNullOrEmpty(Model.ImageUrl) ? "https://placehold.co/600x750/eaeaea/1c1c1e?text=HOMME" : Model.ImageUrl)" 
+                     alt="@Model.Name" class="product-detail-img img-fluid">
+            </div>
+        </div>
+
+        <!-- Thông tin sản phẩm -->
+        <div class="col-md-6">
+            <div class="ps-lg-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-uppercase text-muted fw-bold tracking-wider fs-7">@Model.Category?.Name</span>
+                    <span class="fs-7 fw-bold text-uppercase tracking-widest text-dark bg-light px-3 py-1 rounded">@Model.Brand?.Name</span>
+                </div>
+                <h1 class="details-title mt-2 mb-2">@Model.Name</h1>
+                
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <div class="text-warning">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            if (i <= Math.Round(avgRating))
+                            {
+                                <i class="bi bi-star-fill"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-star"></i>
+                            }
+                        }
+                    </div>
+                    <span class="text-muted fs-7">(@avgRating.ToString("0.0")/5.0 sao từ @reviewsCount đánh giá)</span>
+                </div>
+
+                <div class="details-price d-flex align-items-baseline gap-3 flex-wrap">
+                    @if (Model.DiscountPrice.HasValue)
+                    {
+                        <span class="text-danger text-nowrap">@Model.DiscountPrice.Value.ToString("N0") VNĐ</span>
+                        <span class="text-muted text-decoration-line-through fs-5 text-nowrap">@Model.Price.ToString("N0") VNĐ</span>
+                    }
+                    else
+                    {
+                        <span class="text-nowrap">@Model.Price.ToString("N0") VNĐ</span>
+                    }
+                </div>
+
+                <!-- KHỐI ƯU ĐÃI VÀ VOUCHERS -->
+                @if (ViewBag.ActiveVouchers != null && ((List<WebQuanAo.Models.Voucher>)ViewBag.ActiveVouchers).Any())
+                {
+                    <div class="p-3 border rounded-3 bg-light my-3 shadow-sm" style="border-left: 4px solid #dc3545 !important;">
+                        <span class="fw-bold fs-7 text-uppercase tracking-wider text-dark d-block mb-2">
+                            <i class="bi bi-gift-fill text-danger me-1"></i>Chương trình ưu đãi hiện hành:
+                        </span>
+                        <ul class="list-unstyled mb-0 fs-7 text-muted d-flex flex-column gap-2">
+                            @foreach (var v in (List<WebQuanAo.Models.Voucher>)ViewBag.ActiveVouchers)
+                            {
+                                <li>
+                                    <i class="bi bi-patch-check-fill text-success me-1"></i>
+                                    Nhập mã <strong class="text-danger fs-6">@v.Code</strong> để được giảm <strong>@(v.DiscountAmount.HasValue ? $"{v.DiscountAmount.Value:N0}đ" : $"{(v.DiscountPercent ?? 0)}%")</strong> (cho đơn từ @v.MinOrderAmount.ToString("N0")đ).
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <hr class="my-4">
+
+                <p class="text-muted mb-4 fs-6">
+                    @Model.Description
+                </p>
+
+                <!-- FORM ĐẶT HÀNG -->
+                <form asp-controller="Cart" asp-action="AddToCart" method="post" id="addToCartForm">
+                    <input type="hidden" name="productId" value="@Model.ProductId" />
+                    <input type="hidden" name="size" id="selectedSize" value="@(sizesList.FirstOrDefault())" />
+                    <input type="hidden" name="color" id="selectedColor" value="@(colorsList.FirstOrDefault())" />
+
+                    <!-- Chọn Kích cỡ (Size) -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between mb-2">
+                            <label class="fw-bold text-uppercase tracking-wider fs-7">Kích cỡ (Size):</label>
+                            <a href="#" class="text-dark text-decoration-underline fs-7" data-bs-toggle="modal" data-bs-target="#sizeModal">Hướng dẫn chọn size</a>
+                        </div>
+                        <div class="selector-group">
+                            @for (int i = 0; i < sizesList.Length; i++)
+                            {
+                                <button type="button" class="option-selector-btn @(i == 0 ? "selected" : "")" 
+                                        onclick="selectSize('@sizesList[i]', this)">
+                                    @sizesList[i]
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Chọn Màu sắc -->
+                    <div class="mb-4">
+                        <label class="fw-bold text-uppercase tracking-wider fs-7 mb-2">Màu sắc:</label>
+                        <div class="selector-group">
+                            @for (int i = 0; i < colorsList.Length; i++)
+                            {
+                                <button type="button" class="option-selector-btn @(i == 0 ? "selected" : "")" 
+                                        onclick="selectColor('@colorsList[i]', this)">
+                                    @colorsList[i]
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Chọn Số lượng và Nút Thêm vào giỏ -->
+                    <div class="d-flex flex-column flex-sm-row gap-3 align-items-sm-center mb-5">
+                        <div class="mb-2 mb-sm-0">
+                            <label class="fw-bold text-uppercase tracking-wider fs-7 d-block mb-2">Số lượng:</label>
+                            <div class="input-group" style="width: 130px;">
+                                <button type="button" class="btn btn-outline-dark" onclick="adjustQty(-1)"><i class="bi bi-dash"></i></button>
+                                <input type="number" id="quantityInput" name="quantity" class="form-control text-center border-dark fw-bold" value="1" min="1" max="10" readonly>
+                                <button type="button" class="btn btn-outline-dark" onclick="adjustQty(1)"><i class="bi bi-plus"></i></button>
+                            </div>
+                            <span id="stock-badge" class="badge bg-success mt-2 text-uppercase fs-9">Đang kiểm kho...</span>
+                        </div>
+                        
+                        <div class="flex-grow-1 pt-4">
+                            <button type="submit" class="btn btn-luxury w-100 py-3"><i class="bi bi-bag-plus me-2"></i> Thêm Vào Giỏ Hàng</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Thông tin phụ chất lượng -->
+                <div class="accordion accordion-flush border-top border-bottom" id="productSpecs">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingOne">
+                            <button class="accordion-button collapsed fw-bold text-uppercase py-3" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
+                                Chất liệu & Cách bảo quản
+                            </button>
+                        </h2>
+                        <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne" data-bs-parent="#productSpecs">
+                            <div class="accordion-body text-muted">
+                                <ul>
+                                    <li>Chất liệu: Cotton sợi tự nhiên dệt cao cấp, mềm mịn thân thiện da.</li>
+                                    <li>Hướng dẫn giặt: Giặt máy nước lạnh với các sản phẩm cùng màu. Không sử dụng thuốc tẩy mạnh.</li>
+                                    <li>Là hơi nhẹ ở nhiệt độ thấp để sản phẩm luôn đứng form hoàn hảo.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingTwo">
+                            <button class="accordion-button collapsed fw-bold text-uppercase py-3" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                                Giao hàng & Đổi trả miễn phí
+                            </button>
+                        </h2>
+                        <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#productSpecs">
+                            <div class="accordion-body text-muted">
+                                <ul>
+                                    <li>Giao hàng toàn quốc từ 2 - 4 ngày làm việc.</li>
+                                    <li>Miễn phí vận chuyển cho đơn hàng từ 1.000.000 VNĐ trở lên.</li>
+                                    <li>Chính sách đổi size, đổi mẫu thoải mái trong vòng 7 ngày kể từ khi nhận hàng.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- HỆ THỐNG ĐÁNH GIÁ (PRODUCT REVIEWS) -->
+    <div class="row mt-5 pt-5 border-top">
+        <div class="col-lg-7">
+            <h4 class="fw-bold text-uppercase tracking-wider mb-4">Đánh giá sản phẩm (@reviewsCount)</h4>
+            
+            @if (reviews == null || !reviews.Any())
+            {
+                <div class="alert alert-light border p-4 text-center rounded-3">
+                    <i class="bi bi-chat-left-heart fs-2 text-muted"></i>
+                    <p class="mt-2 text-muted m-0">Chưa có đánh giá nào cho trang phục này. Hãy là người đầu tiên chia sẻ cảm nhận!</p>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var review in reviews)
+                    {
+                        <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">@review.User?.FullName</h6>
+                                    <span class="fs-8 text-muted">VIP: @(review.User?.VipLevel ?? "Thường") | @review.CreatedDate.ToString("dd/MM/yyyy HH:mm")</span>
+                                </div>
+                                <div class="text-warning">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        if (i <= review.Rating)
+                                        {
+                                            <i class="bi bi-star-fill"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-star"></i>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                            <p class="text-muted m-0 fs-6">@review.Comment</p>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-5 ps-lg-4 mt-5 mt-lg-0">
+            <div class="card border-0 shadow-sm p-4 bg-light rounded-3">
+                <h5 class="fw-bold text-uppercase tracking-wider mb-3 text-dark">Gửi phản hồi của bạn</h5>
+                
+                @if (isLoggedIn)
+                {
+                    <form asp-controller="Product" asp-action="SubmitReview" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@Model.ProductId" />
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-muted fs-8 text-uppercase">Chọn số sao đánh giá</label>
+                            <select name="rating" class="form-select form-control-luxury fs-7" required>
+                                <option value="5">5 Sao - Cực kỳ hài lòng</option>
+                                <option value="4">4 Sao - Rất hài lòng</option>
+                                <option value="3">3 Sao - Hài lòng</option>
+                                <option value="2">2 Sao - Tạm ổn</option>
+                                <option value="1">1 Sao - Chưa hài lòng</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-muted fs-8 text-uppercase">Bình luận cảm nhận</label>
+                            <textarea name="comment" class="form-control form-control-luxury fs-7" rows="4" placeholder="Chia sẻ trải nghiệm của bạn về chất liệu, đường may và phom dáng của sản phẩm..." required></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-luxury w-100 py-2 fs-7"><i class="bi bi-send-fill me-2"></i>Gửi Đánh Giá</button>
+                    </form>
+                }
+                else
+                {
+                    <div class="text-center py-4">
+                        <i class="bi bi-lock fs-1 text-muted"></i>
+                        <p class="text-muted fs-7 my-3">Bạn cần đăng nhập tài khoản để viết đánh giá cho sản phẩm này.</p>
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-outline-dark fs-7 px-4"><i class="bi bi-box-arrow-in-right me-2"></i>Đăng Nhập Ngay</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- SẢN PHẨM LIÊN QUAN -->
+    @if (related != null && related.Any())
+    {
+        <div class="mt-5 pt-5 border-top">
+            <h3 class="section-title text-start mb-4">Sản Phẩm Cùng Danh Mục</h3>
+            <div class="row g-4">
+                @foreach (var prod in related)
+                {
+                    <div class="col-lg-3 col-md-4 col-sm-6">
+                        <div class="product-card">
+                            <div class="product-image-container">
+                                <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId">
+                                    <img src="@(string.IsNullOrEmpty(prod.ImageUrl) ? "https://placehold.co/400x500/eaeaea/1c1c1e?text=HOMME" : prod.ImageUrl)" 
+                                         alt="@prod.Name" class="product-image">
+                                </a>
+                            </div>
+                            <div class="product-card-body">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="product-category">@prod.Category?.Name</span>
+                                    <span class="fs-8 fw-bold text-muted text-uppercase tracking-wider">@prod.Brand?.Name</span>
+                                </div>
+                                <h3 class="product-title">
+                                    <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId">@prod.Name</a>
+                                </h3>
+                                <div class="d-flex justify-content-between align-items-end mt-3">
+                                    <div class="d-flex align-items-baseline gap-1 flex-wrap" style="max-width: 70%;">
+                                        @if (prod.DiscountPrice.HasValue)
+                                        {
+                                            <span class="product-price text-danger text-nowrap me-1">@prod.DiscountPrice.Value.ToString("N0") VNĐ</span>
+                                            <span class="text-muted text-decoration-line-through text-nowrap fs-8">@prod.Price.ToString("N0") VNĐ</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="product-price text-nowrap">@prod.Price.ToString("N0") VNĐ</span>
+                                        }
+                                    </div>
+                                    <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId" class="btn btn-sm btn-outline-dark px-2 py-1 text-nowrap flex-shrink-0">
+                                        Chi tiết <i class="bi bi-arrow-right"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal Hướng Dẫn Chọn Size -->
+<div class="modal fade" id="sizeModal" tabindex="-1" aria-labelledby="sizeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white border-0 py-3">
+                <h5 class="modal-title text-uppercase tracking-wider fw-bold" id="sizeModalLabel">Bảng Hướng Dẫn Chọn Size Nam</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <table class="table table-bordered text-center align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Size</th>
+                            <th>Chiều Cao (cm)</th>
+                            <th>Cân Nặng (kg)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="fw-bold">S</td>
+                            <td>160 - 165</td>
+                            <td>50 - 55</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">M</td>
+                            <td>165 - 170</td>
+                            <td>56 - 65</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">L</td>
+                            <td>170 - 175</td>
+                            <td>66 - 75</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">XL</td>
+                            <td>175 - 180</td>
+                            <td>76 - 85</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">XXL</td>
+                            <td>180 - 185</td>
+                            <td>86 - 95</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="text-muted fs-7 mb-0 text-center mt-3">
+                    * Lưu ý: Nếu chiều cao và cân nặng nằm giữa hai size, quý khách nên ưu tiên chọn size lớn hơn để có sự thoải mái nhất.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            updateStockStatus();
+        });
+
+        function updateStockStatus() {
+            var productId = Number('@Model.ProductId');
+            var size = document.getElementById('selectedSize').value;
+            var color = document.getElementById('selectedColor').value;
+            var stockBadge = document.getElementById('stock-badge');
+            var qtyInput = document.getElementById('quantityInput');
+            var submitBtn = document.querySelector('#addToCartForm button[type="submit"]');
+
+            $.ajax({
+                url: '/Product/CheckStock',
+                type: 'GET',
+                data: { productId: productId, size: size, color: color },
+                success: function(response) {
+                    var stock = response.stock;
+                    
+                    if (stock > 0) {
+                        qtyInput.setAttribute('max', stock);
+                        if (parseInt(qtyInput.value) > stock || parseInt(qtyInput.value) === 0) {
+                            qtyInput.value = 1;
+                        }
+                        stockBadge.className = "badge bg-success mt-2 text-uppercase fs-9";
+                        stockBadge.innerText = "Còn hàng (Còn " + stock + " chiếc)";
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="bi bi-bag-plus me-2"></i> Thêm Vào Giỏ Hàng';
+                    } else {
+                        qtyInput.value = 0;
+                        qtyInput.setAttribute('max', 0);
+                        stockBadge.className = "badge bg-danger mt-2 text-uppercase fs-9";
+                        stockBadge.innerText = "Hết hàng";
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="bi bi-x-circle me-2"></i> Đã Hết Hàng';
+                    }
+                }
+            });
+        }
+
+        function selectSize(size, element) {
+            document.getElementById('selectedSize').value = size;
+            
+            // Xóa class selected của tất cả các nút cùng nhóm
+            var parent = element.parentElement;
+            var buttons = parent.getElementsByClassName('option-selector-btn');
+            for(var i = 0; i < buttons.length; i++) {
+                buttons[i].classList.remove('selected');
+            }
+            
+            // Thêm class selected cho nút được bấm
+            element.classList.add('selected');
+            updateStockStatus();
+        }
+
+        function selectColor(color, element) {
+            document.getElementById('selectedColor').value = color;
+            
+            // Xóa class selected của tất cả các nút cùng nhóm
+            var parent = element.parentElement;
+            var buttons = parent.getElementsByClassName('option-selector-btn');
+            for(var i = 0; i < buttons.length; i++) {
+                buttons[i].classList.remove('selected');
+            }
+            
+            // Thêm class selected cho nút được bấm
+            element.classList.add('selected');
+            updateStockStatus();
+        }
+
+        function adjustQty(amount) {
+            var qtyInput = document.getElementById('quantityInput');
+            var currentQty = parseInt(qtyInput.value);
+            var maxQty = parseInt(qtyInput.getAttribute('max'));
+            
+            var newQty = currentQty + amount;
+            if (newQty >= 1 && newQty <= maxQty) {
+                qtyInput.value = newQty;
+            }
+        }
+
+        // Tracking view time
+        (function() {
+            var startTime = Date.now();
+            var logged = false;
+            var productId = Number('@Model.ProductId');
+
+            function logViewTime() {
+                if (logged) return;
+                logged = true;
+                var viewTimeSeconds = Math.round((Date.now() - startTime) / 1000);
+                if (viewTimeSeconds > 0) {
+                    var payload = {
+                        VisitorId: localStorage.getItem("homme_visitor_id"),
+                        ProductId: productId,
+                        ActionType: "ViewTime",
+                        ActionValue: viewTimeSeconds
+                    };
+                    var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+                    navigator.sendBeacon('/Tracking/LogBehavior', blob);
+                }
+            }
+
+            window.addEventListener('beforeunload', logViewTime);
+            window.addEventListener('pagehide', logViewTime);
+            document.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'hidden') {
+                    logViewTime();
+                }
+            });
+        })();
+    </script>
+}

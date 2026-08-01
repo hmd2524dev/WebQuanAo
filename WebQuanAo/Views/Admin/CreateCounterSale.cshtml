@@ -1,0 +1,844 @@
+@model IEnumerable<WebQuanAo.Models.Product>
+@{
+    ViewData["Title"] = "Quầy Bán Hàng Tại Chỗ (POS) - Admin";
+    var activeVouchers = ViewBag.ActiveVouchers as List<WebQuanAo.Models.Voucher>;
+}
+
+<div class="container-fluid py-4 px-lg-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-pc-display-horizontal me-2 text-warning"></i>Quầy Bán Hàng Tại Chỗ (Counter POS)</h2>
+            <p class="text-muted fs-7 m-0">Hệ thống lập hóa đơn đa sản phẩm trực tiếp, chọn thành viên tích điểm và trừ kho biến thể tức thời.</p>
+        </div>
+        <div class="mt-3 mt-md-0">
+            <a asp-controller="AdminDashboard" asp-action="Index" class="btn btn-outline-dark px-4 py-2 text-uppercase tracking-wider fs-8"><i class="bi bi-arrow-left me-2"></i>Bảng điều khiển</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- CỘT TRÁI: DANH MỤC & SẢN PHẨM (CATALOGUE GRID) -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                <!-- Thanh tìm kiếm & Bộ lọc nhanh -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0 border-dark-subtle"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="searchProductInput" class="form-control border-start-0 border-dark-subtle py-2 fs-7" placeholder="Tìm sản phẩm (Tên, Mã sản phẩm)...">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <select id="brandFilterSelect" class="form-select border-dark-subtle py-2 fs-7 fw-bold">
+                            <option value="all">Tất cả thương hiệu</option>
+                            @foreach (var b in Model.Select(p => p.Brand?.Name).Distinct().Where(name => name != null))
+                            {
+                                <option value="@b">@b</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Chips lọc theo Danh mục -->
+                <div class="d-flex flex-wrap gap-2 mb-4" id="categoryFilterGroup">
+                    <button type="button" class="btn btn-sm btn-dark px-3 rounded-pill filter-btn active" data-cat="all">Tất cả</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark px-3 rounded-pill filter-btn" data-cat="1">Sơ Mi</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark px-3 rounded-pill filter-btn" data-cat="2">Áo Thun</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark px-3 rounded-pill filter-btn" data-cat="3">Quần Âu</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark px-3 rounded-pill filter-btn" data-cat="4">Áo Khoác</button>
+                </div>
+
+                <!-- Lưới sản phẩm -->
+                <div class="row row-cols-2 row-cols-sm-3 g-3 overflow-y-auto" style="max-height: 520px; min-height: 400px;" id="productGrid">
+                    @foreach (var p in Model)
+                    {
+                        <div class="col product-card-item" data-id="@p.ProductId" data-name="@p.Name" data-brand="@p.Brand?.Name" data-cat="@p.CategoryId" data-price="@(p.DiscountPrice ?? p.Price)">
+                            <div class="card h-100 border border-light-subtle shadow-xs p-2 rounded-3 text-dark text-start card-pos-product" style="cursor: pointer; transition: transform 0.2s;" onclick="openVariantModal(@p.ProductId)">
+                                <div class="position-relative">
+                                    <img src="@(string.IsNullOrEmpty(p.ImageUrl) ? "https://placehold.co/120x150/eaeaea/1c1c1e?text=H" : p.ImageUrl)" class="card-img-top rounded border mb-2" style="height: 120px; object-fit: cover;" alt="@p.Name">
+                                    @if (p.DiscountPrice.HasValue)
+                                    {
+                                        <span class="badge bg-danger position-absolute top-0 start-0 m-1 fs-9">GIẢM GIÁ</span>
+                                    }
+                                </div>
+                                <div class="px-1 py-1">
+                                    <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.65rem;">@p.Brand?.Name</span>
+                                    <h6 class="fw-bold text-truncate mb-1" style="font-size: 0.8rem;" title="@p.Name">@p.Name</h6>
+                                    <span class="text-danger fw-bold" style="font-size: 0.8rem;">@((p.DiscountPrice ?? p.Price).ToString("N0"))đ</span>
+                                    @if (p.DiscountPrice.HasValue)
+                                    {
+                                        <span class="text-muted text-decoration-line-through ms-1 fs-9">@(p.Price.ToString("N0"))đ</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <!-- Phân trang sản phẩm POS -->
+                <div id="posProductPagination" class="d-flex justify-content-center mt-3"></div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: GIỎ HÀNG POS & THANH TOÁN (BILLING) -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 d-flex flex-column justify-content-between h-100">
+                <div>
+                    <h5 class="fw-bold mb-4 text-uppercase tracking-wider text-dark border-bottom pb-2"><i class="bi bi-cart3 me-2"></i>Giỏ Hàng POS</h5>
+                    
+                    <!-- Danh sách sản phẩm được chọn -->
+                    <div id="posCartEmpty" class="text-center py-5">
+                        <i class="bi bi-bag-x fs-1 text-muted d-block mb-3"></i>
+                        <p class="text-muted fs-8 m-0">Giỏ hàng tại quầy đang trống. Vui lòng bấm chọn sản phẩm bên trái.</p>
+                    </div>
+
+                    <div id="posCartList" class="overflow-y-auto mb-4" style="max-height: 250px; display: none;">
+                        <!-- Items rendered dynamically -->
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- TÌM KIẾM KHÁCH HÀNG THÀNH VIÊN -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase d-flex justify-content-between">
+                            <span>Khách Hàng (Tích Điểm VIP)</span>
+                            <span class="text-primary cursor-pointer d-none" id="btnClearCustomer" onclick="clearCustomerSelection()"><i class="bi bi-x-circle-fill"></i> Hủy chọn</span>
+                        </label>
+                        <div class="position-relative">
+                            <input type="text" id="customerSearchInput" class="form-control border-dark-subtle py-2 fs-7" placeholder="Tìm thành viên (SĐT, Tên, Email)...">
+                            <div id="customerSuggestions" class="position-absolute shadow border rounded bg-white w-100 z-3 mt-1" style="display: none; max-height: 180px; overflow-y: auto;">
+                                <!-- Auto-complete list -->
+                            </div>
+                        </div>
+                        
+                        <!-- Panel hiển thị khi chọn khách hàng thành viên -->
+                        <div id="selectedCustomerPanel" class="p-3 border rounded-3 bg-light mt-2" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="fw-bold text-dark mb-1" id="selectedCustomerName">Nguyễn Văn A</h6>
+                                    <span class="fs-8 text-muted d-block" id="selectedCustomerContact">SĐT: -- | Email: --</span>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge bg-warning text-dark fw-bold text-uppercase fs-9 py-1 px-2 d-block" id="selectedCustomerVip">VIP: Thường</span>
+                                    <span class="fs-8 text-primary fw-bold mt-1 d-block" id="selectedCustomerPoints">Tích lũy: 0 điểm</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MÃ GIẢM GIÁ VOUCHER -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Áp Dụng Voucher</label>
+                        <select id="posVoucherSelect" class="form-select border-dark-subtle py-2 fs-7">
+                            <option value="">-- Chọn mã giảm giá tại quầy --</option>
+                            @if (activeVouchers != null)
+                            {
+                                foreach (var v in activeVouchers)
+                                {
+                                    string desc = v.DiscountAmount.HasValue ? $"-{v.DiscountAmount.Value:N0}đ" : (v.DiscountPercent.HasValue ? $"-{v.DiscountPercent.Value}%" : "0đ");
+                                    <option value="@v.VoucherId" data-code="@v.Code" data-amount="@v.DiscountAmount" data-percent="@v.DiscountPercent" data-min="@v.MinOrderAmount">
+                                        @v.Code (@desc) - Đơn từ @v.MinOrderAmount.ToString("N0")đ
+                                    </option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <!-- PHƯƠNG THỨC THANH TOÁN -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase mb-2">Phương thức thanh toán</label>
+                        <div class="d-flex gap-3">
+                            <div class="form-check p-3 border rounded-3 d-flex align-items-center gap-2 flex-grow-1">
+                                <input class="form-check-input ms-0" type="radio" name="posPaymentMethod" id="posPayCash" value="Tiền mặt" checked>
+                                <label class="form-check-label fw-bold fs-8" for="posPayCash">
+                                    <i class="bi bi-cash me-1 text-success"></i> Tiền mặt
+                                </label>
+                            </div>
+                            <div class="form-check p-3 border rounded-3 d-flex align-items-center gap-2 flex-grow-1">
+                                <input class="form-check-input ms-0" type="radio" name="posPaymentMethod" id="posPayBank" value="Chuyển khoản">
+                                <label class="form-check-label fw-bold fs-8" for="posPayBank">
+                                    <i class="bi bi-qr-code me-1 text-primary"></i> Chuyển khoản QR
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TỔNG HỢP & NÚT LẬP HÓA ĐƠN -->
+                <div class="border-top border-light-subtle pt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1 fs-8 text-muted">
+                        <span>Tiền hàng:</span>
+                        <span id="posSubtotal">0đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 fs-8 text-muted">
+                        <span>Voucher giảm giá:</span>
+                        <span id="posDiscount">0đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-uppercase text-dark fs-8 fw-bold">Tổng Thanh Toán:</span>
+                        <h3 class="fw-bold text-warning m-0" id="posTotal">0đ</h3>
+                    </div>
+                    <button type="button" class="btn btn-warning w-100 py-3 text-dark text-uppercase tracking-wider fs-7 fw-bold" id="btnConfirmPOS" onclick="submitPOSOrder()" disabled>
+                        <i class="bi bi-check-circle-fill me-2"></i> Xác nhận thanh toán
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==========================================
+      MODALS: CHỌN BIẾN THỂ & IN BIÊN LAI
+     ========================================== -->
+
+<!-- 1. MODAL CHỌN PHÂN LOẠI (SIZE & MÀU SẮC) -->
+<div class="modal fade" id="variantModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg text-dark">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-uppercase fs-7">Chọn phân loại sản phẩm</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex gap-3 mb-4">
+                    <img id="modalProductImg" src="" class="rounded border" style="width: 70px; height: 90px; object-fit: cover;" alt="Product">
+                    <div>
+                        <h6 class="fw-bold mb-1" id="modalProductName">Tên sản phẩm</h6>
+                        <span class="text-danger fw-bold fs-7" id="modalProductPrice">0đ</span>
+                    </div>
+                </div>
+                <!-- Chọn Size -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted fs-8 text-uppercase mb-2">Kích cỡ (Size)</label>
+                    <div class="d-flex flex-wrap gap-2" id="modalSizeGroup">
+                        <!-- Buttons rendered dynamically -->
+                    </div>
+                </div>
+                <!-- Chọn Màu -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted fs-8 text-uppercase mb-2">Màu sắc</label>
+                    <div class="d-flex flex-wrap gap-2" id="modalColorGroup">
+                        <!-- Buttons rendered dynamically -->
+                    </div>
+                </div>
+                <!-- Số lượng và kho -->
+                <div class="row align-items-center mb-3">
+                    <div class="col-6">
+                        <span class="fs-8 fw-bold text-muted text-uppercase d-block mb-1">Tồn kho khả dụng</span>
+                        <span class="fw-bold fs-7 text-dark" id="modalStockDisplay">---</span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase mb-1">Số lượng bán</label>
+                        <input type="number" id="modalQtyInput" class="form-control form-control-sm text-center fw-bold" value="1" min="1">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-dark w-100 py-3 text-uppercase tracking-wider fs-8 fw-bold" id="btnAddToCartPOS" onclick="addProductToPOSCart()">Thêm vào đơn hàng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. MODAL IN HÓA ĐƠN BIÊN LAI MÔ PHỎNG -->
+<div class="modal fade" id="receiptModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg text-dark">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-uppercase fs-7">Hóa đơn mua hàng tại chỗ</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="resetPOS()"></button>
+            </div>
+            <div class="modal-body pt-3">
+                <!-- Receipt Paper Mockup -->
+                <div class="p-4 border rounded bg-white shadow-xs font-monospace" style="font-size: 0.8rem; line-height: 1.5; color: #1c1c1e; border: 1px dashed #ccc !important;">
+                    <div class="text-center mb-3">
+                        <h4 class="fw-bold text-uppercase m-0">HOMME STORE</h4>
+                        <p class="m-0 fs-9 text-muted">Kênh Nhiêu Lộc, Phường Nhiêu Lộc, Quận 3, TP. Hồ Chí Minh</p>
+                        <p class="m-0 fs-9 text-muted">Hotline: 0912 345 678</p>
+                        <div class="my-2 border-bottom border-dark border-1"></div>
+                        <h6 class="fw-bold m-0">HÓA ĐƠN BÁN HÀNG TẠI QUẦY</h6>
+                        <p class="m-0 fs-9" id="rcpOrderId">Đơn hàng: #0000</p>
+                        <p class="m-0 fs-9" id="rcpOrderDate">Thời gian: --/--/---- --:--</p>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <p class="m-0"><b>Khách hàng:</b> <span id="rcpCustomerName">Khách vãng lai</span></p>
+                        <p class="m-0"><b>Điện thoại:</b> <span id="rcpCustomerPhone">0000000000</span></p>
+                    </div>
+                    
+                    <table class="table table-sm table-borderless font-monospace mb-3" style="font-size: 0.75rem;">
+                        <thead>
+                            <tr class="border-bottom border-dark">
+                                <th>Sản phẩm / Phân loại</th>
+                                <th class="text-center">SL</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-end">T.Tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rcpItemsBody">
+                            <!-- Items render dynamically -->
+                        </tbody>
+                    </table>
+                    
+                    <div class="border-top border-dark pt-2 fs-9">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Cộng tiền hàng:</span>
+                            <span id="rcpTotalAmount">0đ</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Giảm giá Voucher:</span>
+                            <span id="rcpDiscountAmount">0đ</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1 fw-bold fs-7">
+                            <span>KHÁCH PHẢI TRẢ:</span>
+                            <span id="rcpFinalAmount">0đ</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Phương thức thanh toán:</span>
+                            <span id="rcpPaymentMethod">Tiền mặt</span>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center mt-4">
+                        <p class="fw-bold mb-1">CẢM ƠN QUÝ KHÁCH & HẸN GẶP LẠI!</p>
+                        <!-- Barcode Simulation -->
+                        <div class="d-flex justify-content-center gap-1 mt-2" style="height: 35px;">
+                            @for (int i = 0; i < 40; i++)
+                            {
+                                int height = (i % 3 == 0) ? 35 : ((i % 5 == 0) ? 30 : 35);
+                                int width = (i % 4 == 0) ? 2 : ((i % 7 == 0) ? 3 : 1);
+                                <div style="background-color: #1c1c1e; width: @(width)px; height: @(height)px; margin-right: 1px;"></div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-dark fs-8 fw-bold" onclick="window.print()"><i class="bi bi-printer me-1"></i> In hóa đơn</button>
+                <button type="button" class="btn btn-dark fs-8 fw-bold" data-bs-dismiss="modal" onclick="resetPOS()">Tiếp tục bán hàng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Data model parsed from C# to JS
+        var productsData = {};
+        @foreach (var p in Model)
+        {
+            <text>
+            productsData[@p.ProductId] = {
+                productId: @p.ProductId,
+                name: @Html.Raw(Json.Serialize(p.Name)),
+                price: @(p.DiscountPrice ?? p.Price),
+                imageUrl: @Html.Raw(Json.Serialize(p.ImageUrl ?? "")),
+                variants: [
+                    @foreach (var v in p.ProductVariants)
+                    {
+                        <text>{
+                            variantId: @v.VariantId,
+                            size: @Html.Raw(Json.Serialize(v.Size)),
+                            color: @Html.Raw(Json.Serialize(v.Color)),
+                            stock: @v.StockQuantity
+                        },</text>
+                    }
+                ]
+            };
+            </text>
+        }
+
+        // State variables
+        var posCart = []; // items: { variantId, productId, name, size, color, price, quantity, stock, imageUrl }
+        var selectedCustomer = null; // { userId, fullName, phone, email, loyaltyPoints, vipLevel }
+        var currentSelectedProductId = null;
+        var currentSelectedSize = null;
+        var currentSelectedColor = null;
+        var posProductPage = 1;
+        var posProductPageSize = 6;
+
+        $(document).ready(function() {
+            // 1. Thực hiện bộ lọc tìm kiếm sản phẩm catalogue
+            $('#searchProductInput').on('input', filterProducts);
+            $('#brandFilterSelect').on('change', filterProducts);
+            
+            $('#categoryFilterGroup .filter-btn').click(function() {
+                $('#categoryFilterGroup .filter-btn').removeClass('btn-dark active').addClass('btn-outline-dark');
+                $(this).removeClass('btn-outline-dark').addClass('btn-dark active');
+                filterProducts();
+            });
+
+            function filterProducts() {
+                var search = $('#searchProductInput').val().trim().toLowerCase();
+                var brand = $('#brandFilterSelect').val();
+                var catId = $('#categoryFilterGroup .filter-btn.active').data('cat');
+
+                var matchedElements = [];
+
+                $('.product-card-item').each(function() {
+                    var card = $(this);
+                    var name = card.data('name').toLowerCase();
+                    var cardBrand = card.data('brand');
+                    var cardCat = card.data('cat').toString();
+
+                    var matchesSearch = !search || name.indexOf(search) !== -1;
+                    var matchesBrand = brand === 'all' || cardBrand === brand;
+                    var matchesCat = catId === 'all' || cardCat === catId.toString();
+
+                    if (matchesSearch && matchesBrand && matchesCat) {
+                        card.addClass('matched-product');
+                        matchedElements.push(card);
+                    } else {
+                        card.removeClass('matched-product');
+                        card.hide();
+                    }
+                });
+
+                posProductPage = 1;
+                renderPOSProductPagination(matchedElements);
+            }
+
+            function renderPOSProductPagination(matchedElements) {
+                var totalItems = matchedElements.length;
+                var totalPages = Math.ceil(totalItems / posProductPageSize);
+
+                if (posProductPage < 1) posProductPage = 1;
+                if (posProductPage > totalPages && totalPages > 0) posProductPage = totalPages;
+
+                var startIndex = (posProductPage - 1) * posProductPageSize;
+                var endIndex = startIndex + posProductPageSize;
+
+                $.each(matchedElements, function(index, card) {
+                    if (index >= startIndex && index < endIndex) {
+                        card.show();
+                    } else {
+                        card.hide();
+                    }
+                });
+
+                var paginationContainer = $('#posProductPagination');
+                paginationContainer.empty();
+
+                if (totalPages <= 1) {
+                    return;
+                }
+
+                var paginationHtml = '<nav aria-label="POS Product navigation"><ul class="pagination pagination-sm mb-0">';
+                
+                if (posProductPage > 1) {
+                    paginationHtml += '<li class="page-item"><a class="page-link text-dark" href="javascript:void(0)" onclick="changePOSProductPage(' + (posProductPage - 1) + ')">&laquo;</a></li>';
+                } else {
+                    paginationHtml += '<li class="page-item disabled"><span class="page-link text-muted">&laquo;</span></li>';
+                }
+
+                for (var p = 1; p <= totalPages; p++) {
+                    if (p === posProductPage) {
+                        paginationHtml += '<li class="page-item active"><span class="page-link bg-dark border-dark text-white fw-bold">' + p + '</span></li>';
+                    } else {
+                        paginationHtml += '<li class="page-item"><a class="page-link text-dark" href="javascript:void(0)" onclick="changePOSProductPage(' + p + ')">' + p + '</a></li>';
+                    }
+                }
+
+                if (posProductPage < totalPages) {
+                    paginationHtml += '<li class="page-item"><a class="page-link text-dark" href="javascript:void(0)" onclick="changePOSProductPage(' + (posProductPage + 1) + ')">&raquo;</a></li>';
+                } else {
+                    paginationHtml += '<li class="page-item disabled"><span class="page-link text-muted">&raquo;</span></li>';
+                }
+
+                paginationHtml += '</ul></nav>';
+                paginationContainer.html(paginationHtml);
+            }
+
+            window.changePOSProductPage = function(page) {
+                posProductPage = page;
+                var matchedElements = [];
+                $('.product-card-item.matched-product').each(function() {
+                    matchedElements.push($(this));
+                });
+                renderPOSProductPagination(matchedElements);
+            };
+
+            // 2. Tự động hoàn thành tìm kiếm Khách hàng thành viên
+            var customerDebounce;
+            $('#customerSearchInput').on('input', function() {
+                clearTimeout(customerDebounce);
+                var query = $(this).val().trim();
+                var suggestions = $('#customerSuggestions');
+
+                if (query.length < 1) {
+                    suggestions.hide().empty();
+                    return;
+                }
+
+                customerDebounce = setTimeout(function() {
+                    $.ajax({
+                        url: '/Admin/SearchUsers',
+                        type: 'GET',
+                        data: { q: query },
+                        success: function(data) {
+                            suggestions.empty();
+                            if (data && data.length > 0) {
+                                var html = '<div class="list-group list-group-flush fs-8">';
+                                $.each(data, function(index, u) {
+                                    html += '<a href="javascript:void(0)" class="list-group-item list-group-item-action py-2 px-3 border-0" ' +
+                                            'onclick="selectCustomer(' + JSON.stringify(u).replace(/"/g, '&quot;') + ')">' +
+                                            '<div class="fw-bold text-dark">' + u.fullName + '</div>' +
+                                            '<div class="text-muted fs-9">SĐT: ' + u.phone + ' | VIP: ' + u.vipLevel + '</div>' +
+                                            '</a>';
+                                });
+                                html += '</div>';
+                                suggestions.html(html).show();
+                            } else {
+                                suggestions.html('<div class="p-2 text-center text-muted fs-9">Không tìm thấy thành viên!</div>').show();
+                            }
+                        }
+                    });
+                }, 200);
+            });
+
+            // Đóng danh sách gợi ý khi bấm ngoài
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('#customerSearchInput, #customerSuggestions').length) {
+                    $('#customerSuggestions').hide();
+                }
+            });
+
+            // 3. Tính toán lại tổng tiền khi đổi Voucher
+            $('#posVoucherSelect').on('change', calculatePOSTotals);
+
+            // Kích hoạt bộ lọc và phân trang lúc tải trang
+            filterProducts();
+        });
+
+        // 4. Các hàm xử lý Chọn phân loại
+        window.openVariantModal = function(productId) {
+            currentSelectedProductId = productId;
+            currentSelectedSize = null;
+            currentSelectedColor = null;
+
+            var product = productsData[productId];
+            $('#modalProductImg').attr('src', product.imageUrl ? product.imageUrl : 'https://placehold.co/120x150/eaeaea/1c1c1e?text=H');
+            $('#modalProductName').text(product.name);
+            $('#modalProductPrice').text(formatMoney(product.price) + 'đ');
+            $('#modalQtyInput').val(1);
+            $('#modalStockDisplay').text('---');
+            
+            // Render size buttons
+            var sizeGroup = $('#modalSizeGroup');
+            sizeGroup.empty();
+            var sizes = [...new Set(product.variants.map(v => v.size))];
+            $.each(sizes, function(idx, size) {
+                sizeGroup.append('<button type="button" class="btn btn-outline-dark btn-sm rounded-pill font-bold btn-modal-size" onclick="selectPOSSize(\'' + size + '\', this)">' + size + '</button>');
+            });
+
+            // Clear color buttons
+            $('#modalColorGroup').empty().append('<span class="text-muted fs-9">Vui lòng chọn size trước</span>');
+            $('#btnAddToCartPOS').prop('disabled', true);
+
+            var myModal = new bootstrap.Modal(document.getElementById('variantModal'));
+            myModal.show();
+        }
+
+        window.selectPOSSize = function(size, element) {
+            currentSelectedSize = size;
+            currentSelectedColor = null;
+            
+            $('.btn-modal-size').removeClass('btn-dark active').addClass('btn-outline-dark');
+            $(element).removeClass('btn-outline-dark').addClass('btn-dark active');
+
+            var product = productsData[currentSelectedProductId];
+            var colorGroup = $('#modalColorGroup');
+            colorGroup.empty();
+
+            var matches = product.variants.filter(v => v.size === size);
+            $.each(matches, function(idx, v) {
+                colorGroup.append('<button type="button" class="btn btn-outline-dark btn-sm rounded-pill font-bold btn-modal-color" ' +
+                                 'data-id="' + v.variantId + '" data-stock="' + v.stock + '" onclick="selectPOSColor(\'' + v.color + '\', ' + v.variantId + ', ' + v.stock + ', this)">' +
+                                 v.color + '</button>');
+            });
+
+            $('#modalStockDisplay').text('---');
+            $('#btnAddToCartPOS').prop('disabled', true);
+        }
+
+        window.selectPOSColor = function(color, variantId, stock, element) {
+            currentSelectedColor = color;
+            
+            $('.btn-modal-color').removeClass('btn-dark active').addClass('btn-outline-dark');
+            $(element).removeClass('btn-outline-dark').addClass('btn-dark active');
+
+            $('#modalStockDisplay').text(stock > 0 ? (stock + ' chiếc') : 'Hết hàng');
+            $('#modalQtyInput').attr('max', stock).val(stock > 0 ? 1 : 0);
+
+            if (stock > 0) {
+                $('#btnAddToCartPOS').prop('disabled', false).data('variant-id', variantId).data('stock', stock);
+            } else {
+                $('#btnAddToCartPOS').prop('disabled', true);
+            }
+        }
+
+        // 5. Thêm sản phẩm vào giỏ hàng POS
+        window.addProductToPOSCart = function() {
+            var btn = $('#btnAddToCartPOS');
+            var variantId = btn.data('variant-id');
+            var stock = btn.data('stock');
+            var qty = parseInt($('#modalQtyInput').val()) || 1;
+
+            if (qty <= 0 || qty > stock) {
+                alert("Số lượng mua không hợp lệ!");
+                return;
+            }
+
+            var product = productsData[currentSelectedProductId];
+            
+            // Check trùng
+            var existIndex = posCart.findIndex(item => item.variantId === variantId);
+            if (existIndex !== -1) {
+                var newQty = posCart[existIndex].quantity + qty;
+                if (newQty > stock) {
+                    alert("Tổng số lượng vượt quá tồn kho của biến thể này!");
+                    return;
+                }
+                posCart[existIndex].quantity = newQty;
+            } else {
+                posCart.push({
+                    variantId: variantId,
+                    productId: currentSelectedProductId,
+                    name: product.name,
+                    size: currentSelectedSize,
+                    color: currentSelectedColor,
+                    price: product.price,
+                    quantity: qty,
+                    stock: stock,
+                    imageUrl: product.imageUrl
+                });
+            }
+
+            bootstrap.Modal.getInstance(document.getElementById('variantModal')).hide();
+            renderPOSCart();
+        }
+
+        // 6. Render và tính toán giỏ hàng POS
+        function renderPOSCart() {
+            var cartList = $('#posCartList');
+            var emptyPanel = $('#posCartEmpty');
+
+            if (posCart.length === 0) {
+                cartList.hide().empty();
+                emptyPanel.show();
+                $('#btnConfirmPOS').prop('disabled', true);
+            } else {
+                emptyPanel.hide();
+                cartList.empty();
+
+                $.each(posCart, function(idx, item) {
+                    var img = item.imageUrl ? item.imageUrl : 'https://placehold.co/80x100/eaeaea/1c1c1e?text=H';
+                    var itemHtml = '<div class="d-flex align-items-center gap-3 py-2 border-bottom position-relative">' +
+                                   '<img src="' + img + '" class="rounded border" style="width: 45px; height: 55px; object-fit: cover;">' +
+                                   '<div class="flex-grow-1">' +
+                                   '<h6 class="fw-bold fs-8 text-dark mb-0 text-truncate" style="max-width: 180px;">' + item.name + '</h6>' +
+                                   '<span class="fs-9 text-muted d-block">Size: ' + item.size + ' / Màu: ' + item.color + '</span>' +
+                                   '<span class="fw-bold fs-8 text-dark">' + formatMoney(item.price) + 'đ</span>' +
+                                   '</div>' +
+                                   '<div class="d-flex align-items-center gap-2">' +
+                                   '<div class="input-group input-group-sm" style="width: 90px;">' +
+                                   '<button class="btn btn-outline-dark btn-sm px-2 py-0" onclick="adjustPOSQty(' + idx + ', -1)"><i class="bi bi-dash"></i></button>' +
+                                   '<input type="text" class="form-control form-control-sm text-center py-0 fw-bold border-dark bg-light" value="' + item.quantity + '" readonly>' +
+                                   '<button class="btn btn-outline-dark btn-sm px-2 py-0" onclick="adjustPOSQty(' + idx + ', 1)"><i class="bi bi-plus"></i></button>' +
+                                   '</div>' +
+                                   '<button class="btn btn-link text-danger border-0 p-1" onclick="removePOSItem(' + idx + ')"><i class="bi bi-trash-fill fs-7"></i></button>' +
+                                   '</div>' +
+                                   '</div>';
+                    cartList.append(itemHtml);
+                });
+
+                cartList.show();
+                $('#btnConfirmPOS').prop('disabled', false);
+            }
+            calculatePOSTotals();
+        }
+
+        window.adjustPOSQty = function(idx, amount) {
+            var item = posCart[idx];
+            var newQty = item.quantity + amount;
+            if (newQty >= 1 && newQty <= item.stock) {
+                item.quantity = newQty;
+                renderPOSCart();
+            }
+        }
+
+        window.removePOSItem = function(idx) {
+            posCart.splice(idx, 1);
+            renderPOSCart();
+        }
+
+        // 7. Tính tiền POS (Tổng phụ, Voucher, Phải trả)
+        function calculatePOSTotals() {
+            var subtotal = 0;
+            $.each(posCart, function(idx, item) {
+                subtotal += item.price * item.quantity;
+            });
+
+            var discount = 0;
+            var voucherSelect = $('#posVoucherSelect');
+            var vId = voucherSelect.val();
+
+            if (vId) {
+                var selectedOpt = voucherSelect.find('option:selected');
+                var minAmount = parseFloat(selectedOpt.data('min'));
+                
+                if (subtotal >= minAmount) {
+                    var amount = selectedOpt.data('amount');
+                    var percent = selectedOpt.data('percent');
+
+                    if (amount && amount !== 'Null') {
+                        discount = parseFloat(amount);
+                    } else if (percent && percent !== 'Null') {
+                        discount = subtotal * parseFloat(percent) / 100;
+                    }
+
+                    if (discount > subtotal) discount = subtotal;
+                } else {
+                    // Reset selected voucher dropdown if criteria not met
+                    voucherSelect.val('');
+                    alert("Giá trị đơn hàng tối thiểu chưa đạt để áp dụng mã giảm giá này!");
+                }
+            }
+
+            var total = subtotal - discount;
+            $('#posSubtotal').text(formatMoney(subtotal) + 'đ');
+            $('#posDiscount').text(formatMoney(discount) + 'đ');
+            $('#posTotal').text(formatMoney(total) + 'đ');
+        }
+
+        // 8. Chọn/hủy Khách hàng thành viên
+        window.selectCustomer = function(customerObj) {
+            selectedCustomer = customerObj;
+            $('#customerSearchInput').val('');
+            $('#customerSuggestions').hide().empty();
+
+            $('#selectedCustomerName').text(customerObj.fullName);
+            $('#selectedCustomerContact').text('SĐT: ' + customerObj.phone + ' | Email: ' + customerObj.email);
+            $('#selectedCustomerVip').text('VIP: ' + customerObj.vipLevel);
+            $('#selectedCustomerPoints').text('Tích lũy: ' + customerObj.loyaltyPoints + ' điểm');
+            
+            $('#selectedCustomerPanel').show();
+            $('#btnClearCustomer').removeClass('d-none');
+        }
+
+        window.clearCustomerSelection = function() {
+            selectedCustomer = null;
+            $('#selectedCustomerPanel').hide();
+            $('#btnClearCustomer').addClass('d-none');
+        }
+
+        // 9. Xác nhận lập hóa đơn qua Fetch POST JSON
+        window.submitPOSOrder = function() {
+            if (posCart.length === 0) return;
+
+            var voucherSelect = $('#posVoucherSelect');
+            var payload = {
+                CustomerId: selectedCustomer ? selectedCustomer.userId : null,
+                CustomerName: selectedCustomer ? selectedCustomer.fullName : "Khách tại quầy",
+                CustomerPhone: selectedCustomer ? selectedCustomer.phone : "0000000000",
+                PaymentMethod: $('input[name="posPaymentMethod"]:checked').val(),
+                VoucherId: voucherSelect.val() ? parseInt(voucherSelect.val()) : null,
+                Items: posCart.map(item => ({
+                    VariantId: item.variantId,
+                    Quantity: item.quantity
+                }))
+            };
+
+            $('#btnConfirmPOS').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span> Đang xử lý...');
+
+            fetch('/Admin/CreateCounterSale', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    // Hiển thị Biên lai
+                    $('#rcpOrderId').text('Đơn hàng: #' + data.orderId);
+                    $('#rcpOrderDate').text('Thời gian: ' + data.orderDate);
+                    $('#rcpCustomerName').text(data.customerName);
+                    $('#rcpCustomerPhone').text(data.customerPhone);
+
+                    var itemsBody = $('#rcpItemsBody');
+                    itemsBody.empty();
+                    $.each(data.items, function(idx, item) {
+                        var tr = '<tr>' +
+                                 '<td style="line-height: 1.3;">' + item.name + '<br/><span class="text-muted" style="font-size: 0.65rem;">Size: ' + item.size + ' / Màu: ' + item.color + '</span></td>' +
+                                 '<td class="text-center">' + item.quantity + '</td>' +
+                                 '<td class="text-end">' + formatMoney(item.price) + '</td>' +
+                                 '<td class="text-end">' + formatMoney(item.subtotal) + '</td>' +
+                                 '</tr>';
+                        itemsBody.append(tr);
+                    });
+
+                    $('#rcpTotalAmount').text(formatMoney(data.totalAmount) + 'đ');
+                    $('#rcpDiscountAmount').text(formatMoney(data.discountAmount) + 'đ');
+                    $('#rcpFinalAmount').text(formatMoney(data.finalAmount) + 'đ');
+                    $('#rcpPaymentMethod').text(data.paymentMethod);
+
+                    var rcpModal = new bootstrap.Modal(document.getElementById('receiptModal'));
+                    rcpModal.show();
+                } else {
+                    alert(data.message || "Lỗi khi lập hóa đơn!");
+                    $('#btnConfirmPOS').prop('disabled', false).html('<i class="bi bi-check-circle-fill me-2"></i> Xác nhận thanh toán');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Lỗi kết nối máy chủ!");
+                $('#btnConfirmPOS').prop('disabled', false).html('<i class="bi bi-check-circle-fill me-2"></i> Xác nhận thanh toán');
+            });
+        }
+
+        window.resetPOS = function() {
+            // Reset state
+            posCart = [];
+            selectedCustomer = null;
+            clearCustomerSelection();
+            $('#posVoucherSelect').val('');
+            $('#searchProductInput').val('');
+            $('#brandFilterSelect').val('all');
+            $('#categoryFilterGroup .filter-btn[data-cat="all"]').click();
+            
+            // Reload page variants stock data by reloading the page in background or simple reload
+            window.location.reload();
+        }
+
+        function formatMoney(num) {
+            return num.toString().replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
+        }
+    </script>
+
+    <style>
+        .card-pos-product:hover {
+            transform: scale(1.03);
+            border-color: var(--bs-warning) !important;
+        }
+        .btn-modal-size.active, .btn-modal-color.active {
+            background-color: #1c1c1e !important;
+            color: #fff !important;
+            border-color: #1c1c1e !important;
+        }
+        .btn-xs {
+            padding: 0.15rem 0.4rem;
+            font-size: 0.75rem;
+        }
+        .cursor-pointer {
+            cursor: pointer;
+        }
+        .w-fit {
+            width: fit-content;
+        }
+        .font-monospace {
+            font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+        }
+    </style>
+}
+

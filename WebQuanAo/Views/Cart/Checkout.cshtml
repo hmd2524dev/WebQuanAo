@@ -1,0 +1,406 @@
+@model WebQuanAo.Models.Order
+@{
+    ViewData["Title"] = "Thanh Toán Đơn Hàng";
+    var cartItems = ViewBag.CartItems as List<WebQuanAo.Models.CartItem>;
+    decimal subtotal = cartItems?.Sum(i => i.TotalPrice) ?? 0;
+    decimal shipping = subtotal >= 1000000 ? 0 : 30000;
+    
+    // Đọc chiết khấu VIP từ ViewBag
+    decimal vipDiscountPercent = ViewBag.VipDiscountPercent ?? 0;
+    decimal vipDiscountAmount = ViewBag.VipDiscountAmount ?? 0;
+
+    decimal totalPayable = subtotal + shipping - vipDiscountAmount;
+    if (totalPayable < 0) totalPayable = 0;
+}
+
+<div class="container py-5">
+    <h2 class="section-title text-start mb-5">Thanh Toán Đơn Hàng</h2>
+
+    <form asp-controller="Checkout" asp-action="Checkout" method="post" id="checkoutForm">
+        @Html.AntiForgeryToken()
+        
+        <!-- Lưu trữ thông tin voucher ẩn để submit -->
+        <input type="hidden" name="VoucherId" id="appliedVoucherId" value="" />
+
+        <div class="row g-5">
+            <!-- Cột trái: Thông tin giao hàng -->
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                    <h4 class="fw-bold mb-4 text-uppercase tracking-wider text-dark border-bottom pb-2">Thông Tin Giao Hàng</h4>
+                    
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            <div asp-validation-summary="All" class="text-danger"></div>
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label asp-for="ReceiverName" class="form-label fw-bold text-muted fs-7 text-uppercase">Họ và tên người nhận</label>
+                        <input asp-for="ReceiverName" class="form-control form-control-luxury" placeholder="Nhập đầy đủ họ tên người nhận" />
+                        <span asp-validation-for="ReceiverName" class="text-danger fs-7"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="ReceiverPhone" class="form-label fw-bold text-muted fs-7 text-uppercase">Số điện thoại nhận hàng</label>
+                        <input asp-for="ReceiverPhone" class="form-control form-control-luxury" placeholder="Số điện thoại liên lạc nhận hàng" />
+                        <span asp-validation-for="ReceiverPhone" class="text-danger fs-7"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-7 text-uppercase">Tỉnh / Thành phố (GHN)</label>
+                        <select id="ghnProvince" class="form-select form-control-luxury fs-7 mb-3">
+                            <option value="">-- Chọn Tỉnh/Thành phố --</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-7 text-uppercase">Quận / Huyện (GHN)</label>
+                        <select id="ghnDistrict" class="form-select form-control-luxury fs-7 mb-3" disabled>
+                            <option value="">-- Chọn Quận/Huyện --</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-7 text-uppercase">Phường / Xã (GHN)</label>
+                        <select id="ghnWard" class="form-select form-control-luxury fs-7 mb-3" disabled>
+                            <option value="">-- Chọn Phường/Xã --</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-7 text-uppercase">Địa chỉ chi tiết (Số nhà, tên đường...)</label>
+                        <input type="text" id="ghnAddressDetail" class="form-control form-control-luxury fs-7" placeholder="Nhập số nhà, tên đường, ngõ..." />
+                    </div>
+
+                    <input type="hidden" asp-for="ShippingAddress" id="finalShippingAddress" />
+                    <input type="hidden" asp-for="GhnDistrictId" id="ghnDistrictId" />
+                    <input type="hidden" asp-for="GhnWardCode" id="ghnWardCode" />
+                    <span asp-validation-for="ShippingAddress" class="text-danger fs-7"></span>
+
+                    <div class="mb-4">
+                        <label asp-for="PaymentMethod" class="form-label fw-bold text-muted fs-7 text-uppercase mb-2">Phương thức thanh toán</label>
+                        <div class="d-flex flex-column gap-2">
+                            <div class="form-check p-3 border rounded-3 d-flex align-items-center gap-2">
+                                <input class="form-check-input ms-0" type="radio" asp-for="PaymentMethod" id="payCOD" value="COD" checked>
+                                <label class="form-check-label fw-bold" for="payCOD">
+                                    Thanh toán khi nhận hàng (COD)
+                                </label>
+                            </div>
+                            <div class="form-check p-3 border rounded-3 d-flex align-items-center gap-2">
+                                <input class="form-check-input ms-0" type="radio" asp-for="PaymentMethod" id="payBank" value="Bank Transfer">
+                                <label class="form-check-label fw-bold" for="payBank">
+                                    Chuyển khoản Ngân hàng (Qua mã QR)
+                                </label>
+                            </div>
+                            <div class="form-check p-3 border rounded-3 d-flex align-items-center gap-2">
+                                <input class="form-check-input ms-0" type="radio" asp-for="PaymentMethod" id="payVNPay" value="VNPay">
+                                <label class="form-check-label fw-bold d-flex align-items-center gap-2" for="payVNPay">
+                                    Thanh toán Online qua cổng VNPay <span class="badge bg-primary text-uppercase fs-9">Online</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Tóm tắt sản phẩm & Áp dụng Voucher -->
+            <div class="col-lg-5">
+                <!-- KHỐI ÁP DỤNG VOUCHER -->
+                <div class="card border-0 shadow-sm p-4 bg-white rounded-3 mb-4">
+                    <h5 class="fw-bold text-uppercase tracking-wider mb-3 text-dark">Mã giảm giá (Voucher)</h5>
+                    <div class="input-group mb-3">
+                        <input type="text" id="voucherCodeInput" class="form-control form-control-luxury py-2 fs-7" placeholder="Nhập mã (e.g. HOMME10)">
+                        <button type="button" class="btn btn-dark px-3 py-2 fs-7 text-uppercase tracking-wider" onclick="checkVoucher()">Sử dụng</button>
+                    </div>
+                    <div id="voucherMessage" class="fs-7 mt-2 mb-3" style="display: none;"></div>
+
+                    <!-- Gợi ý Vouchers có sẵn -->
+                    @if (ViewBag.ActiveVouchers != null && ((List<WebQuanAo.Models.Voucher>)ViewBag.ActiveVouchers).Any())
+                    {
+                        <div class="border-top pt-3">
+                            <span class="fs-8 fw-bold text-muted text-uppercase d-block mb-2"><i class="bi bi-tag-fill me-1 text-danger"></i>Vouchers hiện có dành cho bạn:</span>
+                            <div class="d-flex flex-column gap-2" style="max-height: 180px; overflow-y: auto;">
+                                @foreach (var v in (List<WebQuanAo.Models.Voucher>)ViewBag.ActiveVouchers)
+                                {
+                                    <div class="d-flex align-items-center justify-content-between p-2 border rounded bg-light hover-scale cursor-pointer" 
+                                         onclick="autoApplyVoucher('@v.Code')" style="transition: var(--transition-smooth);">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi bi-ticket-perforated-fill text-danger fs-5"></i>
+                                            <div>
+                                                <div class="fw-bold fs-7 text-dark">@v.Code</div>
+                                                <span class="fs-9 text-muted">
+                                                    Giảm @(v.DiscountAmount.HasValue ? $"{v.DiscountAmount.Value:N0}đ" : $"{v.DiscountPercent.Value}%") cho đơn từ @v.MinOrderAmount.ToString("N0")đ
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger fs-9 py-1 px-2 text-uppercase tracking-wider">Áp dụng</button>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="cart-summary-card">
+                    <h4 class="fw-bold text-uppercase tracking-wider mb-4">Đơn hàng của bạn</h4>
+                    
+                    <div class="mb-4" style="max-height: 180px; overflow-y: auto;">
+                        @if (cartItems != null)
+                        {
+                            foreach (var item in cartItems)
+                            {
+                                <div class="d-flex align-items-center gap-3 mb-3 border-bottom pb-3">
+                                    <img src="@(string.IsNullOrEmpty(item.ImageUrl) ? "https://placehold.co/80x100/eaeaea/1c1c1e?text=HOMME" : item.ImageUrl)" 
+                                         alt="@item.Name" class="cart-img" style="width: 50px; height: 65px;">
+                                    <div class="flex-grow-1">
+                                        <h6 class="fw-bold mb-0 text-dark">@item.Name</h6>
+                                        <span class="fs-7 text-muted">Size: @item.Size | Màu: @item.Color | SL: @item.Quantity</span>
+                                    </div>
+                                    <span class="fw-bold text-dark fs-7">@item.TotalPrice.ToString("N0")đ</span>
+                                </div>
+                            }
+                        }
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-2 fs-7 text-muted">
+                        <span>Giá trị sản phẩm:</span>
+                        <span class="fw-bold">@subtotal.ToString("N0") VNĐ</span>
+                    </div>
+
+                    <!-- GIẢM GIÁ VIP -->
+                    <div class="d-flex justify-content-between mb-2 fs-7 text-warning" id="vip-discount-row" style="@(vipDiscountAmount > 0 ? "" : "display: none !important;")">
+                        <span>Ưu đãi thành viên VIP (@vipDiscountPercent%):</span>
+                        <span class="fw-bold">-@vipDiscountAmount.ToString("N0") VNĐ</span>
+                    </div>
+                    
+                    <!-- GIẢM GIÁ VOUCHER -->
+                    <div class="d-flex justify-content-between mb-2 fs-7 text-danger" id="voucher-discount-row" style="display: none !important;">
+                        <span>Giảm giá Voucher:</span>
+                        <span class="fw-bold" id="voucher-discount-val">-0 VNĐ</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-3 fs-7 text-muted">
+                        <span>Phí giao hàng:</span>
+                        <span class="fw-bold" id="shipping-fee-val">@(shipping == 0 ? "Miễn phí" : shipping.ToString("N0") + " VNĐ")</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-4 fs-5 border-top pt-3 border-dark">
+                        <span class="fw-bold text-uppercase">Cần thanh toán:</span>
+                        <span class="fw-bold text-dark" id="checkout-final-val">@totalPayable.ToString("N0") VNĐ</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-luxury w-100 py-3"><i class="bi bi-wallet2 me-2"></i> Xác Nhận Đặt Hàng</button>
+                    <a asp-controller="Cart" asp-action="Index" class="btn btn-outline-dark w-100 py-2 mt-2">Quay lại giỏ hàng</a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        var subtotal = @subtotal;
+        var shipping = @shipping;
+        var vipDiscount = @vipDiscountAmount;
+
+        $(document).ready(function() {
+            // Tải danh sách tỉnh thành từ API proxy
+            $.ajax({
+                url: '/Ghn/GetProvinces',
+                type: 'GET',
+                success: function(res) {
+                    if (res.success && res.data) {
+                        var provinceSelect = $('#ghnProvince');
+                        provinceSelect.empty().append('<option value="">-- Chọn Tỉnh/Thành phố --</option>');
+                        $.each(res.data, function(idx, item) {
+                            var pId = item.provinceID || item.provinceId || item.ProvinceID;
+                            var pName = item.provinceName || item.ProvinceName;
+                            provinceSelect.append('<option value="' + pId + '">' + pName + '</option>');
+                        });
+                    }
+                }
+            });
+
+            // Thay đổi tỉnh thành
+            $('#ghnProvince').on('change', function() {
+                var provinceId = $(this).val();
+                var districtSelect = $('#ghnDistrict');
+                var wardSelect = $('#ghnWard');
+
+                districtSelect.empty().append('<option value="">-- Chọn Quận/Huyện --</option>').prop('disabled', true);
+                wardSelect.empty().append('<option value="">-- Chọn Phường/Xã --</option>').prop('disabled', true);
+                shipping = subtotal >= 1000000 ? 0 : 30000; // Reset cước mặc định
+                updateSummary();
+
+                if (provinceId) {
+                    $.ajax({
+                        url: '/Ghn/GetDistricts',
+                        type: 'GET',
+                        data: { provinceId: provinceId },
+                        success: function(res) {
+                            if (res.success && res.data) {
+                                districtSelect.prop('disabled', false);
+                                $.each(res.data, function(idx, item) {
+                                    var dId = item.districtID || item.districtId || item.DistrictID;
+                                    var dName = item.districtName || item.DistrictName;
+                                    districtSelect.append('<option value="' + dId + '">' + dName + '</option>');
+                                });
+                            }
+                        }
+                    });
+                }
+            });
+
+            // Thay đổi quận huyện
+            $('#ghnDistrict').on('change', function() {
+                var districtId = $(this).val();
+                var wardSelect = $('#ghnWard');
+
+                wardSelect.empty().append('<option value="">-- Chọn Phường/Xã --</option>').prop('disabled', true);
+                shipping = subtotal >= 1000000 ? 0 : 30000; // Reset cước mặc định
+                updateSummary();
+
+                if (districtId) {
+                    $.ajax({
+                        url: '/Ghn/GetWards',
+                        type: 'GET',
+                        data: { districtId: districtId },
+                        success: function(res) {
+                            if (res.success && res.data) {
+                                wardSelect.prop('disabled', false);
+                                $.each(res.data, function(idx, item) {
+                                    var wCode = item.wardCode || item.WardCode;
+                                    var wName = item.wardName || item.WardName;
+                                    wardSelect.append('<option value="' + wCode + '">' + wName + '</option>');
+                                });
+                            }
+                        }
+                    });
+                }
+            });
+
+            // Thay đổi phường xã (Tính cước ship bằng GHN)
+            $('#ghnWard').on('change', function() {
+                var wardCode = $(this).val();
+                var districtId = $('#ghnDistrict').val();
+
+                if (wardCode && districtId) {
+                    $('#shipping-fee-val').html('<span class="spinner-border spinner-border-sm text-dark me-1"></span> Đang tính cước...');
+                    $.ajax({
+                        url: '/Ghn/CalculateFee',
+                        type: 'GET',
+                        data: { toDistrictId: districtId, toWardCode: wardCode },
+                        success: function(res) {
+                            if (res.success) {
+                                shipping = res.fee;
+                            } else {
+                                shipping = 30000; // Fallback cước
+                            }
+                            updateSummary();
+                        },
+                        error: function() {
+                            shipping = 30000;
+                            updateSummary();
+                        }
+                    });
+                } else {
+                    shipping = subtotal >= 1000000 ? 0 : 30000;
+                    updateSummary();
+                }
+            });
+
+            // Ghép chuỗi địa chỉ đầy đủ trước khi submit form
+            $('#checkoutForm').on('submit', function(e) {
+                var detail = $('#ghnAddressDetail').val().trim();
+                var ward = $('#ghnWard option:selected').text();
+                var district = $('#ghnDistrict option:selected').text();
+                var province = $('#ghnProvince option:selected').text();
+
+                if (!detail || !$('#ghnWard').val() || !$('#ghnDistrict').val() || !$('#ghnProvince').val()) {
+                    e.preventDefault();
+                    alert("Vui lòng chọn đầy đủ thông tin Tỉnh/Thành, Quận/Huyện, Phường/Xã và nhập địa chỉ chi tiết!");
+                    return false;
+                }
+
+                $('#finalShippingAddress').val(detail + ", " + ward + ", " + district + ", " + province);
+                $('#ghnDistrictId').val($('#ghnDistrict').val());
+                $('#ghnWardCode').val($('#ghnWard').val());
+            });
+        });
+
+        function updateSummary() {
+            var voucherDiscount = 0;
+            var appliedVoucher = document.getElementById('appliedVoucherId').value;
+            if (appliedVoucher) {
+                var text = $('#voucher-discount-val').text().replace(/[^0-9]/g, '');
+                voucherDiscount = parseFloat(text) || 0;
+            }
+
+            var actualShipping = subtotal >= 1000000 ? 0 : shipping;
+            var finalTotal = subtotal + actualShipping - vipDiscount - voucherDiscount;
+            if (finalTotal < 0) finalTotal = 0;
+
+            if (actualShipping === 0) {
+                if (subtotal >= 1000000 && shipping > 0) {
+                    $('#shipping-fee-val').text("Miễn phí (Cước gốc: " + formatNumber(shipping) + " VNĐ)");
+                } else {
+                    $('#shipping-fee-val').text("Miễn phí");
+                }
+            } else {
+                $('#shipping-fee-val').text(formatNumber(actualShipping) + " VNĐ");
+            }
+            $('#checkout-final-val').text(formatNumber(finalTotal) + " VNĐ");
+        }
+
+        function autoApplyVoucher(code) {
+            document.getElementById('voucherCodeInput').value = code;
+            checkVoucher();
+        }
+
+        function checkVoucher() {
+            var code = document.getElementById('voucherCodeInput').value.trim();
+            var msgDiv = document.getElementById('voucherMessage');
+
+            if (code === "") {
+                msgDiv.style.display = "block";
+                msgDiv.className = "text-danger fs-7 mt-2";
+                msgDiv.innerText = "Vui lòng nhập mã giảm giá!";
+                return;
+            }
+
+            $.ajax({
+                url: '@Url.Action("ApplyVoucher", "Cart")',
+                type: 'POST',
+                data: {
+                    code: code,
+                    orderTotal: subtotal
+                },
+                success: function (response) {
+                    msgDiv.style.display = "block";
+                    if (response.success) {
+                        msgDiv.className = "text-success fs-7 mt-2";
+                        msgDiv.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>' + response.message;
+
+                        document.getElementById('appliedVoucherId').value = response.voucherId;
+
+                        var voucherDiscount = response.discount;
+                        $('#voucher-discount-row').attr('style', 'display: flex !important;');
+                        $('#voucher-discount-val').text('-' + formatNumber(voucherDiscount) + ' VNĐ');
+                    } else {
+                        msgDiv.className = "text-danger fs-7 mt-2";
+                        msgDiv.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>' + response.message;
+
+                        document.getElementById('appliedVoucherId').value = "";
+                        $('#voucher-discount-row').attr('style', 'display: none !important;');
+                    }
+                    updateSummary();
+                }
+            });
+        }
+
+        function formatNumber(num) {
+            return num.toString().replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,');
+        }
+    </script>
+}

@@ -1,0 +1,184 @@
+@model IEnumerable<WebQuanAo.Models.Voucher>
+@{
+    ViewData["Title"] = "Quản Lý Khuyến Mãi - Vouchers";
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 border-bottom pb-3">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-ticket-perforated-fill me-2 text-danger"></i>Quản Lý Vouchers & Khuyến Mãi</h2>
+            <p class="text-muted fs-7 m-0">Tạo mã giảm giá mới, quản lý số lượng tồn và trạng thái kích hoạt của mã.</p>
+        </div>
+        <div class="mt-3 mt-md-0">
+            <a asp-controller="AdminDashboard" asp-action="Index" class="btn btn-outline-dark px-4 py-2 text-uppercase tracking-wider fs-7"><i class="bi bi-arrow-left me-2"></i>Bảng điều khiển</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- CỘT TRÁI: FORM PHÁT HÀNH VOUCHER MỚI -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2">Phát hành Voucher mới</h5>
+                
+                <form asp-controller="AdminVoucher" asp-action="CreateVoucher" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Mã giảm giá (Code)</label>
+                        <input type="text" name="Code" class="form-control form-control-luxury fs-7" placeholder="Ví dụ: HOMME20" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Kiểu giảm giá</label>
+                        <select id="discountType" class="form-select form-control-luxury fs-7" onchange="toggleDiscountFields()">
+                            <option value="amount">Số tiền cố định (VNĐ)</option>
+                            <option value="percent">Phần trăm hóa đơn (%)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3" id="amountField">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Số tiền giảm (VNĐ)</label>
+                        <input type="number" name="DiscountAmount" class="form-control form-control-luxury fs-7" placeholder="Ví dụ: 50000" min="0" />
+                    </div>
+
+                    <div class="mb-3" id="percentField" style="display: none;">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Phần trăm giảm (%)</label>
+                        <input type="number" name="DiscountPercent" class="form-control form-control-luxury fs-7" placeholder="Ví dụ: 15" min="1" max="100" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Đơn hàng tối thiểu (VNĐ)</label>
+                        <input type="number" name="MinOrderAmount" class="form-control form-control-luxury fs-7" placeholder="Ví dụ: 300000" min="0" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Số lượng phát hành</label>
+                        <input type="number" name="Stock" class="form-control form-control-luxury fs-7" placeholder="Ví dụ: 100" min="1" required />
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-muted fs-8 text-uppercase">Hạn sử dụng</label>
+                        <input type="date" name="ExpiryDate" class="form-control form-control-luxury fs-7" required value="@DateTime.Now.AddMonths(1).ToString("yyyy-MM-dd")" />
+                    </div>
+
+                    <button type="submit" class="btn btn-danger w-100 py-3 text-uppercase tracking-wider fs-7"><i class="bi bi-plus-circle me-2"></i>Tạo Voucher</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: DANH SÁCH VOUCHERS HIỆN TẠI -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3">
+                <h5 class="fw-bold text-uppercase tracking-wider text-dark mb-4 border-bottom pb-2">Danh sách Voucher trên hệ thống</h5>
+
+                <div class="table-responsive">
+                    <table class="table align-middle table-hover">
+                        <thead class="table-light fs-8 text-uppercase tracking-wider">
+                            <tr>
+                                <th>Mã Code</th>
+                                <th>Mức Giảm</th>
+                                <th>Đơn tối thiểu</th>
+                                <th>Số lượng</th>
+                                <th>Hạn sử dụng</th>
+                                <th class="text-center">Kích hoạt</th>
+                                <th class="text-end">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody class="fs-7">
+                            @foreach (var v in Model)
+                            {
+                                var expired = v.ExpiryDate < DateTime.Now;
+                                <tr>
+                                    <td class="fw-bold text-dark fs-6">@v.Code</td>
+                                    <td>
+                                        @if (v.DiscountAmount.HasValue)
+                                        {
+                                            <span class="fw-bold text-danger">-@v.DiscountAmount.Value.ToString("N0") VNĐ</span>
+                                        }
+                                        else if (v.DiscountPercent.HasValue)
+                                        {
+                                            <span class="fw-bold text-danger">-@v.DiscountPercent.Value%</span>
+                                        }
+                                    </td>
+                                    <td>@v.MinOrderAmount.ToString("N0") VNĐ</td>
+                                    <td>@v.Stock lượt</td>
+                                    <td>
+                                        <span class="@(expired ? "text-danger text-decoration-line-through" : "text-muted")">
+                                            @v.ExpiryDate.ToString("dd/MM/yyyy")
+                                        </span>
+                                        @if (expired)
+                                        {
+                                            <span class="badge bg-danger fs-9 ms-1 text-uppercase">Hết hạn</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (v.IsActive && !expired)
+                                        {
+                                            <span class="badge bg-success text-uppercase fs-9">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary text-uppercase fs-9">Inactive</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <!-- FORM KÍCH HOẠT / HỦY KÍCH HOẠT VOUCHER -->
+                                        <form asp-controller="AdminVoucher" asp-action="ToggleVoucher" method="post" class="d-inline-block">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@v.VoucherId" />
+                                            @if (v.IsActive)
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-outline-danger text-uppercase fs-9 py-1 px-2">Vô hiệu hóa</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-outline-success text-uppercase fs-9 py-1 px-2">Kích hoạt</button>
+                                            }
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleDiscountFields() {
+            var select = document.getElementById('discountType');
+            var amountField = document.getElementById('amountField');
+            var percentField = document.getElementById('percentField');
+
+            if (select.value === 'amount') {
+                amountField.style.display = 'block';
+                percentField.style.display = 'none';
+                percentField.querySelector('input').value = '';
+            } else {
+                amountField.style.display = 'none';
+                percentField.style.display = 'block';
+                amountField.querySelector('input').value = '';
+            }
+        }
+    </script>
+}
+

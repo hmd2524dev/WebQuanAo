@@ -1,0 +1,440 @@
+@model WebQuanAo.Models.Product
+@{
+    ViewData["Title"] = "Chỉnh Sửa Sản Phẩm";
+    var categories = ViewBag.Categories as List<WebQuanAo.Models.Category>;
+    var brands = ViewBag.Brands as List<WebQuanAo.Models.Brand>;
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-lg p-5 rounded-4 bg-white text-dark">
+                <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+                    <h3 class="fw-bold text-uppercase tracking-wider text-dark m-0"><i class="bi bi-pencil-square me-2 text-danger"></i>Chỉnh Sửa Sản Phẩm</h3>
+                    <a asp-controller="AdminProduct" asp-action="ProductsList" class="btn btn-outline-dark px-3 py-1 fs-8 text-uppercase tracking-wider">Hủy bỏ</a>
+                </div>
+
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+
+                <form asp-controller="AdminProduct" asp-action="EditProduct" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="All" class="text-danger mb-3 fs-7"></div>
+                    
+                    <!-- Khóa chính ẩn -->
+                    <input type="hidden" asp-for="ProductId" />
+                    <!-- Ngày tạo ẩn để giữ nguyên -->
+                    <input type="hidden" asp-for="CreatedDate" />
+                    <!-- Lưu danh sách ID biến thể bị xóa -->
+                    <input type="hidden" id="deletedVariantIds" name="deletedVariantIds" value="" />
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="Name" class="form-label fw-bold text-muted fs-8 text-uppercase">Tên sản phẩm thời trang</label>
+                            <input asp-for="Name" class="form-control form-control-luxury" placeholder="Ví dụ: Áo sơ mi Oxford Classic" required />
+                            <span asp-validation-for="Name" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="CategoryId" class="form-label fw-bold text-muted fs-8 text-uppercase">Danh mục phân loại</label>
+                            <select asp-for="CategoryId" class="form-select form-control-luxury" required>
+                                <option value="">Chọn danh mục</option>
+                                @if (categories != null)
+                                {
+                                    foreach (var cat in categories)
+                                    {
+                                        <option value="@cat.CategoryId">@cat.Name</option>
+                                    }
+                                }
+                            </select>
+                            <span asp-validation-for="CategoryId" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BrandId" class="form-label fw-bold text-muted fs-8 text-uppercase">Thương hiệu</label>
+                            <select asp-for="BrandId" class="form-select form-control-luxury" required>
+                                <option value="">Chọn thương hiệu</option>
+                                @if (brands != null)
+                                {
+                                    foreach (var brand in brands)
+                                    {
+                                        <option value="@brand.BrandId">@brand.Name</option>
+                                    }
+                                }
+                            </select>
+                            <span asp-validation-for="BrandId" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="CostPrice" class="form-label fw-bold text-muted fs-8 text-uppercase">Giá vốn sản phẩm (VNĐ)</label>
+                            <input asp-for="CostPrice" id="CostPrice" type="number" class="form-control form-control-luxury" placeholder="Ví dụ: 150000" min="0" required />
+                            <span asp-validation-for="CostPrice" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Price" class="form-label fw-bold text-muted fs-8 text-uppercase">Giá bán sản phẩm (VNĐ)</label>
+                            <input asp-for="Price" id="Price" type="number" class="form-control form-control-luxury" placeholder="Ví dụ: 350000" min="0" required />
+                            <span asp-validation-for="Price" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="p-3 border rounded-3 bg-light d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-muted text-uppercase fs-8"><i class="bi bi-graph-up-arrow me-2 text-success"></i>Lợi nhuận gộp dự kiến:</span>
+                                <div class="text-end">
+                                    <span id="ProfitAmount" class="fw-bold text-success fs-5 me-2">0đ</span>
+                                    <span id="ProfitMargin" class="badge bg-success py-2 px-3 fs-8">0% Lãi suất</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="DiscountPrice" class="form-label fw-bold text-muted fs-8 text-uppercase">Giá đã giảm (nếu có)</label>
+                            <input asp-for="DiscountPrice" type="number" class="form-control form-control-luxury" placeholder="Ví dụ: 299000 (để trống nếu không giảm)" min="0" />
+                            <span asp-validation-for="DiscountPrice" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="ImageUrl" class="form-label fw-bold text-muted fs-8 text-uppercase">Đường dẫn hình ảnh (URL)</label>
+                            <input asp-for="ImageUrl" class="form-control form-control-luxury" placeholder="https://images.unsplash.com/..." />
+                            <span asp-validation-for="ImageUrl" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12 mt-4 border-top pt-4">
+                            <h5 class="fw-bold text-uppercase text-dark tracking-wider mb-2"><i class="bi bi-tags-fill me-2 text-danger"></i>Quản Lý Biến Thể & Hàng Tồn Kho</h5>
+                            <p class="text-muted fs-8 mb-3">Chỉnh sửa số lượng hàng tồn kho chi tiết cho từng kích cỡ (Size) và màu sắc (Color) của sản phẩm.</p>
+                            
+                            <div class="table-responsive rounded-3 border bg-light mb-3">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-dark fs-8 text-uppercase tracking-wider">
+                                        <tr>
+                                            <th class="ps-3">Kích cỡ (Size)</th>
+                                            <th>Màu sắc (Color)</th>
+                                            <th style="width: 200px;">Số lượng tồn kho</th>
+                                            <th style="width: 80px;" class="pe-3 text-center">Hành động</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="variants-table-body">
+                                        @{
+                                            var variants = Model.ProductVariants.ToList();
+                                        }
+                                        @if (variants.Count == 0)
+                                        {
+                                            <tr id="empty-row">
+                                                <td colspan="4" class="text-center text-muted py-3">Không tìm thấy biến thể nào cho sản phẩm này.</td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            for (int i = 0; i < variants.Count; i++)
+                                            {
+                                                <tr id="variant-row-@variants[i].VariantId">
+                                                    <td class="ps-3 fw-bold text-dark fs-7">
+                                                        @variants[i].Size
+                                                        <input type="hidden" name="ProductVariants.Index" value="@i" />
+                                                        <input type="hidden" name="ProductVariants[@i].VariantId" value="@variants[i].VariantId" />
+                                                        <input type="hidden" name="ProductVariants[@i].ProductId" value="@variants[i].ProductId" />
+                                                        <input type="hidden" name="ProductVariants[@i].Size" value="@variants[i].Size" />
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge bg-white text-dark border fs-8 px-3 py-1">@variants[i].Color</span>
+                                                        <input type="hidden" name="ProductVariants[@i].Color" value="@variants[i].Color" />
+                                                    </td>
+                                                    <td>
+                                                        <div class="input-group input-group-sm">
+                                                            <input type="number" name="ProductVariants[@i].StockQuantity" value="@variants[i].StockQuantity" class="form-control form-control-luxury text-center fw-bold" min="0" required />
+                                                            <span class="input-group-text bg-white text-muted fs-8">Cái</span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="pe-3 text-center">
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteExistingVariant(@variants[i].VariantId, this)" title="Xóa biến thể">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Nhập biến thể mới nhanh -->
+                            <div class="p-3 border rounded-3 bg-white mb-4">
+                                <h6 class="fw-bold text-uppercase fs-9 text-muted mb-3"><i class="bi bi-plus-circle-fill me-1 text-success"></i>Thêm biến thể mới (Lô hàng mới, Size/Màu mới)</h6>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-bold text-muted fs-9 text-uppercase mb-1">Kích cỡ (Size)</label>
+                                        <input type="text" id="newVariantSize" class="form-control form-control-luxury form-control-sm fs-7" placeholder="e.g. S, M, L, XXL, 33" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label fw-bold text-muted fs-9 text-uppercase mb-1">Màu sắc (Color)</label>
+                                        <input type="text" id="newVariantColor" class="form-control form-control-luxury form-control-sm fs-7" placeholder="e.g. Trắng, Đen, Xanh Rêu" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-bold text-muted fs-9 text-uppercase mb-1">Số lượng tồn kho</label>
+                                        <input type="number" id="newVariantStock" class="form-control form-control-luxury form-control-sm fs-7 text-center" value="10" min="0" />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="button" class="btn btn-dark btn-sm w-100 fs-7 py-2" onclick="addNewVariantRow()">
+                                            <i class="bi bi-plus-circle me-1"></i>Thêm
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold text-muted fs-8 text-uppercase d-block mb-3">Trạng thái mở bán</label>
+                            <div class="form-check form-switch p-3 border rounded-3 d-flex align-items-center gap-2">
+                                <input class="form-check-input ms-0" type="checkbox" asp-for="IsActive" id="productIsActive">
+                                <label class="form-check-label fw-bold" for="productIsActive">Mở bán sản phẩm công khai</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label fw-bold text-muted fs-8 text-uppercase">Mô tả sản phẩm</label>
+                            <textarea asp-for="Description" class="form-control form-control-luxury" rows="4" placeholder="Nhập mô tả chi tiết phom dáng, chất liệu, hướng dẫn phối trang phục..."></textarea>
+                            <span asp-validation-for="Description" class="text-danger fs-7"></span>
+                        </div>
+
+                        <!-- Price History Section -->
+                        <div class="col-12 mt-4">
+                            <h5 class="fw-bold fs-6 mb-3"><i class="bi bi-clock-history me-2 text-primary"></i>Lịch sử biến động giá</h5>
+                            <div class="table-responsive rounded-3 border">
+                                <table class="table table-hover align-middle text-center mb-0">
+                                    <thead class="bg-light text-uppercase fs-9 text-muted">
+                                        <tr>
+                                            <th>Thời gian thay đổi</th>
+                                            <th>Người thay đổi</th>
+                                            <th>Giá vốn</th>
+                                            <th>Giá bán gốc</th>
+                                            <th>Giá khuyến mãi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (ViewBag.PriceHistories != null && ViewBag.PriceHistories.Count > 0)
+                                        {
+                                            foreach (var history in ViewBag.PriceHistories)
+                                            {
+                                                <tr>
+                                                    <td class="fs-8">@history.ChangedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                                    <td class="fs-8">
+                                                        <span class="badge bg-secondary">@(string.IsNullOrEmpty(history.ChangedBy) ? "Admin" : history.ChangedBy)</span>
+                                                    </td>
+                                                    <td class="fs-8">
+                                                        @if (history.OldCostPrice != history.NewCostPrice)
+                                                        {
+                                                            <del class="text-muted d-block" style="font-size: 0.75rem;">@String.Format("{0:N0}đ", history.OldCostPrice ?? 0)</del>
+                                                            <span class="text-primary fw-bold">@String.Format("{0:N0}đ", history.NewCostPrice ?? 0)</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@String.Format("{0:N0}đ", history.NewCostPrice ?? 0)</span>
+                                                        }
+                                                    </td>
+                                                    <td class="fs-8">
+                                                        @if (history.OldPrice != history.NewPrice)
+                                                        {
+                                                            <del class="text-muted d-block" style="font-size: 0.75rem;">@String.Format("{0:N0}đ", history.OldPrice)</del>
+                                                            <span class="text-primary fw-bold">@String.Format("{0:N0}đ", history.NewPrice)</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@String.Format("{0:N0}đ", history.NewPrice)</span>
+                                                        }
+                                                    </td>
+                                                    <td class="fs-8">
+                                                        @if (history.OldDiscountPrice != history.NewDiscountPrice)
+                                                        {
+                                                            <del class="text-muted d-block" style="font-size: 0.75rem;">@String.Format("{0:N0}đ", history.OldDiscountPrice ?? 0)</del>
+                                                            <span class="text-danger fw-bold">@String.Format("{0:N0}đ", history.NewDiscountPrice ?? 0)</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@String.Format("{0:N0}đ", history.NewDiscountPrice ?? 0)</span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <tr>
+                                                <td colspan="5" class="text-muted py-4 fs-8 text-center">Sản phẩm này chưa có lịch sử thay đổi giá.</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-luxury w-100 py-3 mt-4"><i class="bi bi-save me-2"></i>Lưu Thay Đổi Sản Phẩm</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var deletedIdsList = [];
+
+        function deleteExistingVariant(variantId, btn) {
+            if (confirm('Bạn có chắc muốn đánh dấu xóa biến thể này? Lưu ý: Biến thể sẽ thực sự bị xóa khi bạn nhấn "Lưu Thay Đổi Sản Phẩm".')) {
+                deletedIdsList.push(variantId);
+                document.getElementById('deletedVariantIds').value = deletedIdsList.join(',');
+                
+                // Ẩn / xóa dòng trong bảng
+                var row = btn.closest('tr');
+                row.style.transition = 'all 0.3s';
+                row.style.opacity = '0';
+                setTimeout(function() {
+                    row.remove();
+                    checkEmptyTable();
+                }, 300);
+            }
+        }
+
+        function removeNewVariantRow(btn) {
+            var row = btn.closest('tr');
+            row.remove();
+            checkEmptyTable();
+        }
+
+        function checkEmptyTable() {
+            var tbody = document.querySelector('#variants-table-body');
+            var rows = tbody.querySelectorAll('tr:not(#empty-row)');
+            if (rows.length === 0) {
+                var emptyRow = document.getElementById('empty-row');
+                if (emptyRow) {
+                    emptyRow.style.display = '';
+                } else {
+                    var tr = document.createElement('tr');
+                    tr.id = 'empty-row';
+                    tr.innerHTML = '<td colspan="4" class="text-center text-muted py-3">Không tìm thấy biến thể nào cho sản phẩm này.</td>';
+                    tbody.appendChild(tr);
+                }
+            }
+        }
+
+        function addNewVariantRow() {
+            var sizeInput = document.getElementById('newVariantSize');
+            var colorInput = document.getElementById('newVariantColor');
+            var stockInput = document.getElementById('newVariantStock');
+
+            var size = sizeInput.value.trim();
+            var color = colorInput.value.trim();
+            var stock = parseInt(stockInput.value);
+
+            if (!size) {
+                alert('Vui lòng nhập kích cỡ (Size)!');
+                sizeInput.focus();
+                return;
+            }
+            if (!color) {
+                alert('Vui lòng nhập màu sắc (Color)!');
+                colorInput.focus();
+                return;
+            }
+            if (isNaN(stock) || stock < 0) {
+                alert('Số lượng tồn kho phải lớn hơn hoặc bằng 0!');
+                stockInput.focus();
+                return;
+            }
+
+            // Kiểm tra trùng lắp kích cỡ & màu sắc trong bảng
+            var tbody = document.querySelector('#variants-table-body');
+            var existingRows = tbody.querySelectorAll('tr:not(#empty-row)');
+            var isDuplicate = false;
+            
+            existingRows.forEach(function(row) {
+                var rowSizeInput = row.querySelector('input[name$=".Size"]');
+                var rowColorInput = row.querySelector('input[name$=".Color"]');
+                if (rowSizeInput && rowColorInput) {
+                    if (rowSizeInput.value.toLowerCase() === size.toLowerCase() && 
+                        rowColorInput.value.toLowerCase() === color.toLowerCase()) {
+                        isDuplicate = true;
+                    }
+                }
+            });
+
+            if (isDuplicate) {
+                alert('Biến thể với kích cỡ "' + size + '" và màu "' + color + '" đã tồn tại trong danh sách!');
+                return;
+            }
+
+            // Ẩn hàng trống nếu có
+            var emptyRow = document.getElementById('empty-row');
+            if (emptyRow) {
+                emptyRow.style.display = 'none';
+            }
+
+            // Tạo index độc nhất bằng timestamp để phục vụ model binding không tuần tự
+            var index = 'new_' + Date.now();
+            var productId = document.querySelector('input[name="ProductId"]').value;
+
+            var tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="ps-3 fw-bold text-dark fs-7">
+                    ${size} <span class="badge bg-success text-uppercase fs-9 ms-2">Mới</span>
+                    <input type="hidden" name="ProductVariants.Index" value="${index}" />
+                    <input type="hidden" name="ProductVariants[${index}].VariantId" value="0" />
+                    <input type="hidden" name="ProductVariants[${index}].ProductId" value="${productId}" />
+                    <input type="hidden" name="ProductVariants[${index}].Size" value="${size}" />
+                </td>
+                <td>
+                    <span class="badge bg-white text-dark border fs-8 px-3 py-1">${color}</span>
+                    <input type="hidden" name="ProductVariants[${index}].Color" value="${color}" />
+                </td>
+                <td>
+                    <div class="input-group input-group-sm">
+                        <input type="number" name="ProductVariants[${index}].StockQuantity" value="${stock}" class="form-control form-control-luxury text-center fw-bold" min="0" required />
+                        <span class="input-group-text bg-white text-muted fs-8">Cái</span>
+                    </div>
+                </td>
+                <td class="pe-3 text-center">
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeNewVariantRow(this)">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </td>
+            `;
+
+            tbody.appendChild(tr);
+
+            // Reset input
+            sizeInput.value = '';
+            colorInput.value = '';
+            stockInput.value = '10';
+        }
+
+        $(document).ready(function() {
+            function calculateProfit() {
+                var cost = parseFloat($('#CostPrice').val()) || 0;
+                var price = parseFloat($('#Price').val()) || 0;
+                var profit = price - cost;
+                var margin = cost > 0 ? (profit / cost) * 100 : 0;
+                
+                $('#ProfitAmount').text(profit.toLocaleString('vi-VN') + 'đ');
+                $('#ProfitMargin').text(margin.toFixed(2) + '% Lãi suất');
+                
+                if(profit < 0) {
+                    $('#ProfitAmount').removeClass('text-success').addClass('text-danger');
+                    $('#ProfitMargin').removeClass('bg-success').addClass('bg-danger');
+                } else {
+                    $('#ProfitAmount').removeClass('text-danger').addClass('text-success');
+                    $('#ProfitMargin').removeClass('bg-danger').addClass('bg-success');
+                }
+            }
+            
+            $('#CostPrice, #Price').on('input', calculateProfit);
+            // Calculate initially on load
+            calculateProfit();
+        });
+    </script>
+}
+

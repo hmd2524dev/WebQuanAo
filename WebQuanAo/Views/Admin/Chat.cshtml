@@ -1,0 +1,543 @@
+@{
+    ViewData["Title"] = "Trung tâm Hỗ trợ Khách hàng - HOMME";
+}
+
+<div class="container py-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 border-bottom pb-2">
+        <div>
+            <h2 class="fw-bold text-uppercase tracking-wider text-dark m-0">
+                <i class="bi bi-chat-dots-fill me-2 text-danger"></i>Trung tâm Hỗ trợ Khách hàng
+            </h2>
+            <p class="text-muted fs-7 m-0">Tư vấn trực tuyến và phản hồi yêu cầu hỗ trợ thời gian thực.</p>
+        </div>
+        <div class="mt-3 mt-md-0">
+            <span class="badge bg-success px-3 py-2 text-uppercase tracking-wider fs-9">
+                <i class="bi bi-circle-fill me-1 blink"></i> Đang trực tuyến
+            </span>
+        </div>
+    </div>
+
+    <!-- Khung chat chính -->
+    <div class="row g-0 rounded-4 overflow-hidden border shadow-sm bg-white" style="height: 580px; font-family: var(--font-sans);">
+        <!-- Cột bên trái: Danh sách phiên chat -->
+        <div class="col-md-4 border-end d-flex flex-column h-100 bg-light-subtle">
+            <div class="p-3 border-bottom bg-white">
+                <div class="position-relative">
+                    <span class="position-absolute top-50 start-0 translate-middle-y ps-3 text-muted">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" id="searchSession" class="form-control ps-5 fs-8 py-2 rounded-3 border-light-subtle" placeholder="Tìm kiếm khách hàng..." />
+                </div>
+            </div>
+            
+            <!-- Danh sách phiên chat đang hoạt động -->
+            <div class="flex-grow-1" id="sessionList" style="flex: 1; min-height: 0; overflow-y: auto;">
+                <div class="p-4 text-center text-muted" id="noSessionsPlaceholder">
+                    <i class="bi bi-chat-left-text fs-2 mb-2 d-block opacity-50"></i>
+                    <span class="fs-8">Không có phiên chat nào đang chờ hỗ trợ.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột bên phải: Nội dung chat -->
+        <div class="col-md-8 d-flex flex-column h-100 bg-white" id="chatAreaContainer">
+            <!-- Trạng thái chưa chọn phòng -->
+            <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-muted p-5 text-center" id="emptyChatState">
+                <div class="bg-light rounded-circle p-4 mb-3 d-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
+                    <i class="bi bi-chat-quote fs-1 text-secondary opacity-75"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-1">Bắt đầu tư vấn</h5>
+                <p class="fs-8 text-muted max-w-400">Chọn một phiên chat từ danh sách bên trái để phản hồi câu hỏi của khách hàng.</p>
+            </div>
+
+            <!-- Khung chat chi tiết (Ẩn đi cho đến khi chọn phiên) -->
+            <div class="d-none flex-column h-100" id="activeChatState">
+                <!-- Header của chat -->
+                <div class="p-3 border-bottom bg-white d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="avatar-circle bg-dark text-white rounded-circle me-3 d-flex align-items-center justify-content-center fw-bold" style="width: 42px; height: 42px; font-size: 14px;" id="activeAvatar">
+                            KH
+                        </div>
+                        <div>
+                            <h6 class="fw-bold m-0 text-dark" id="activeCustomerName">Khách hàng</h6>
+                            <small class="text-muted fs-9 d-flex align-items-center">
+                                <span class="d-inline-block bg-success rounded-circle me-1" style="width: 6px; height: 6px;"></span>
+                                ID phiên: <span id="activeSessionId" class="ms-1 font-monospace">...</span>
+                            </small>
+                        </div>
+                    </div>
+                    <div>
+                        <button class="btn btn-outline-success btn-sm px-3 rounded-pill fw-bold text-uppercase fs-9" onclick="resolveCurrentSession()">
+                            <i class="bi bi-check2-circle me-1"></i> Hoàn thành
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lịch sử tin nhắn -->
+                <div class="p-4 bg-light-subtle" id="chatMessages" style="flex: 1; min-height: 0; overflow-y: auto;">
+                    <!-- Tin nhắn sẽ được thêm động vào đây -->
+                </div>
+
+                <!-- Input soạn thảo -->
+                <div class="p-3 border-top bg-white">
+                    <form id="chatForm" onsubmit="event.preventDefault();" class="d-flex gap-2">
+                        <input type="text" id="chatInput" class="form-control py-2 fs-8 rounded-3 border-light-subtle" placeholder="Nhập câu trả lời..." autocomplete="off" />
+                        <button type="submit" class="btn btn-dark px-4 rounded-3 d-flex align-items-center gap-2 text-uppercase tracking-wider fs-8 fw-bold">
+                            Gửi <i class="bi bi-send-fill fs-9"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<audio id="notificationSound" preload="auto">
+    <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav" type="audio/wav">
+</audio>
+
+<style>
+    .blink {
+        animation: blinker 1.5s linear infinite;
+    }
+    @@keyframes blinker {
+        50% { opacity: 0; }
+    }
+    
+    .chat-session-item {
+        cursor: pointer;
+        transition: all 0.2s ease-in-out;
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+    .chat-session-item:hover {
+        background-color: rgba(0, 0, 0, 0.02);
+    }
+    .chat-session-item.active {
+        background-color: #f3f4f6;
+        border-left: 4px solid var(--bs-dark);
+    }
+    .chat-session-item.unread {
+        background-color: rgba(220, 53, 69, 0.03);
+    }
+    .chat-session-item.unread .session-last-msg {
+        font-weight: 700;
+        color: var(--bs-dark) !important;
+    }
+
+    .msg-bubble {
+        max-width: 75%;
+        padding: 10px 15px;
+        border-radius: 16px;
+        margin-bottom: 12px;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        position: relative;
+    }
+    
+    .msg-left {
+        background-color: #f1f3f5;
+        color: #212529;
+        align-self: flex-start;
+        border-top-left-radius: 4px;
+    }
+    
+    .msg-right {
+        background-color: #212529;
+        color: #ffffff;
+        align-self: flex-end;
+        border-top-right-radius: 4px;
+    }
+    
+    .msg-bot {
+        background-color: #e8f4fd;
+        color: #0c5460;
+        align-self: flex-start;
+        border-top-left-radius: 4px;
+        border: 1px dashed #bee5eb;
+    }
+    
+    .msg-time {
+        font-size: 0.65rem;
+        opacity: 0.6;
+        display: block;
+        margin-top: 4px;
+        text-align: right;
+    }
+    .msg-left .msg-time {
+        text-align: left;
+    }
+    .msg-bot .msg-time {
+        text-align: left;
+    }
+
+    .max-w-400 {
+        max-width: 400px;
+    }
+    
+    .avatar-circle {
+        font-size: 14px;
+        letter-spacing: 0.05em;
+    }
+</style>
+
+@section Scripts {
+    <!-- SignalR Client Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    
+    <script>
+        let connection = null;
+        let currentSessionId = null;
+        let activeSessionsList = [];
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            await loadActiveSessions();
+            initSignalR();
+
+            // Lọc danh sách chat
+            document.getElementById("searchSession").addEventListener("input", (e) => {
+                const term = e.target.value.toLowerCase().trim();
+                renderSessionsList(term);
+            });
+
+            // Gửi tin nhắn từ form soạn thảo
+            document.getElementById("chatForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const input = document.getElementById("chatInput");
+                const text = input.value.trim();
+                if (!text || !currentSessionId) return;
+
+                try {
+                    // Gửi tin nhắn qua SignalR Hub
+                    await connection.invoke("SendMessageToCustomer", currentSessionId, "Admin / Nhân viên", text);
+                    
+                    // Thêm trực tiếp vào màn hình chat
+                    appendMessage({
+                        senderName: "Admin / Nhân viên",
+                        messageContent: text,
+                        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                        isFromAdmin: true,
+                        isBotReply: false
+                    });
+
+                    // Cập nhật tin nhắn cuối trong danh sách session
+                    updateSessionLastMessage(currentSessionId, text, new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), false);
+
+                    input.value = "";
+                } catch (err) {
+                    console.error("Gửi tin nhắn thất bại: ", err);
+                    alert("Không thể gửi tin nhắn. Hãy kiểm tra kết nối mạng.");
+                }
+            });
+        });
+
+        // Initialize SignalR
+        function initSignalR() {
+            connection = new signalR.HubConnectionBuilder()
+                .withUrl("/chatHub")
+                .withAutomaticReconnect()
+                .build();
+
+            // Lắng nghe sự kiện nhận tin nhắn từ Khách hàng
+            connection.on("ReceiveCustomerMessage", (sessionId, senderName, messageContent, timestamp) => {
+                playNotification();
+
+                // Cập nhật session list hoặc thêm phiên mới nếu chưa có
+                let session = activeSessionsList.find(s => s.sessionId === sessionId);
+                const timeStr = formatTimestamp(timestamp);
+                
+                if (session) {
+                    session.lastMessage = messageContent;
+                    session.timestamp = timestamp;
+                    // Nếu không phải phiên hiện tại, đánh dấu chưa đọc
+                    if (sessionId !== currentSessionId) {
+                        session.isUnread = true;
+                    }
+                } else {
+                    activeSessionsList.unshift({
+                        sessionId: sessionId,
+                        senderName: senderName || "Khách hàng",
+                        lastMessage: messageContent,
+                        timestamp: timestamp,
+                        isUnread: sessionId !== currentSessionId
+                    });
+                }
+
+                // Sắp xếp lại danh sách: đưa phiên vừa nhận tin lên đầu
+                activeSessionsList.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                renderSessionsList();
+
+                // Nếu đang mở đúng phiên chat này, hiển thị tin nhắn ngay
+                if (sessionId === currentSessionId) {
+                    appendMessage({
+                        senderName: senderName,
+                        messageContent: messageContent,
+                        timestamp: timeStr,
+                        isFromAdmin: false,
+                        isBotReply: false
+                    });
+                }
+            });
+
+            connection.start()
+                .then(() => {
+                    console.log("SignalR Connected to Admin Hub.");
+                    // Gia nhập nhóm quản trị để nhận tin nhắn
+                    connection.invoke("JoinAdminGroup")
+                        .then(() => console.log("Joined Admins group successfully."))
+                        .catch(err => console.error("Error joining Admins group: ", err));
+                })
+                .catch(err => console.error("SignalR Connection Error: ", err));
+        }
+
+        // Lấy danh sách các phiên chat đang chờ hỗ trợ từ database
+        async function loadActiveSessions() {
+            try {
+                const res = await fetch("/api/Chat/ActiveSessions");
+                if (res.ok) {
+                    activeSessionsList = await res.json();
+                    renderSessionsList();
+                }
+            } catch (err) {
+                console.error("Lỗi lấy danh sách chat: ", err);
+            }
+        }
+
+        // Hiển thị danh sách phiên chat ở thanh bên trái
+        function renderSessionsList(filterTerm = "") {
+            const listContainer = document.getElementById("sessionList");
+            const placeholder = document.getElementById("noSessionsPlaceholder");
+            
+            // Xóa danh sách cũ trừ placeholder
+            const items = listContainer.querySelectorAll(".chat-session-item");
+            items.forEach(el => el.remove());
+
+            const filtered = activeSessionsList.filter(s => 
+                s.senderName.toLowerCase().includes(filterTerm) || 
+                s.sessionId.toLowerCase().includes(filterTerm) ||
+                s.lastMessage.toLowerCase().includes(filterTerm)
+            );
+
+            if (filtered.length === 0) {
+                placeholder.classList.remove("d-none");
+                return;
+            }
+
+            placeholder.classList.add("d-none");
+
+            filtered.forEach(session => {
+                const item = document.createElement("div");
+                item.className = `chat-session-item p-3 d-flex align-items-center gap-3 ${session.sessionId === currentSessionId ? 'active' : ''} ${session.isUnread ? 'unread' : ''}`;
+                item.setAttribute("data-session-id", session.sessionId);
+                
+                const initials = getInitials(session.senderName);
+                
+                item.innerHTML = `
+                    <div class="avatar-circle rounded-circle bg-dark text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width: 40px; height: 40px;">
+                        ${initials}
+                    </div>
+                    <div class="flex-grow-1 overflow-hidden">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-dark fs-8 text-truncate" style="max-width: 130px;">${session.senderName}</span>
+                            <small class="text-muted fs-9">${formatDisplayTime(session.timestamp)}</small>
+                        </div>
+                        <div class="text-muted fs-8 text-truncate session-last-msg">${session.lastMessage}</div>
+                    </div>
+                    ${session.isUnread ? '<span class="badge bg-danger rounded-circle p-1" style="width: 8px; height: 8px; content: \'\'"></span>' : ''}
+                `;
+
+                item.addEventListener("click", () => selectSession(session.sessionId, session.senderName));
+                listContainer.appendChild(item);
+            });
+        }
+
+        // Chọn phiên chat
+        async function selectSession(sessionId, customerName) {
+            currentSessionId = sessionId;
+            
+            // Đánh dấu là đã đọc trong danh sách cục bộ
+            const session = activeSessionsList.find(s => s.sessionId === sessionId);
+            if (session) {
+                session.isUnread = false;
+            }
+
+            // Cập nhật giao diện thanh bên
+            renderSessionsList();
+
+            // Hiển thị giao diện khung chat chi tiết
+            document.getElementById("emptyChatState").classList.add("d-none");
+            const activeState = document.getElementById("activeChatState");
+            activeState.classList.remove("d-none");
+            activeState.classList.add("d-flex");
+
+            // Điền thông tin khách hàng đang chat
+            document.getElementById("activeCustomerName").innerText = customerName;
+            document.getElementById("activeSessionId").innerText = sessionId;
+            document.getElementById("activeAvatar").innerText = getInitials(customerName);
+
+            // Nạp lịch sử tin nhắn
+            await loadHistory(sessionId);
+        }
+
+        // Nạp lịch sử tin nhắn
+        async function loadHistory(sessionId) {
+            const container = document.getElementById("chatMessages");
+            container.innerHTML = `<div class="text-center py-5 text-muted"><div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading lịch sử...</div>`;
+
+            try {
+                const res = await fetch(`/api/Chat/History?sessionId=${sessionId}`);
+                if (res.ok) {
+                    container.innerHTML = "";
+                    const messages = await res.json();
+                    
+                    messages.forEach(msg => {
+                        appendMessage({
+                            senderName: msg.senderName,
+                            messageContent: msg.messageContent,
+                            timestamp: formatTimestamp(msg.timestamp),
+                            isFromAdmin: msg.isFromAdmin,
+                            isBotReply: msg.isBotReply
+                        });
+                    });
+                    
+                    scrollToBottom();
+                }
+            } catch (err) {
+                container.innerHTML = `<div class="text-center py-5 text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i> Lỗi nạp lịch sử.</div>`;
+                console.error(err);
+            }
+        }
+
+        // Thêm tin nhắn vào khung chat
+        function appendMessage(msg) {
+            const container = document.getElementById("chatMessages");
+            
+            const wrapper = document.createElement("div");
+            wrapper.className = "d-flex flex-column w-100";
+
+            let bubbleClass = "msg-left";
+            if (!msg.isFromAdmin && !msg.isBotReply) {
+                // Tin nhắn của Khách hàng: hiển thị bên phải, màu đen (msg-right)
+                bubbleClass = "msg-right";
+            } else if (msg.isBotReply) {
+                // Tin nhắn trả lời tự động của Bot: hiển thị bên trái, màu xanh dương (msg-bot)
+                bubbleClass = "msg-bot";
+            } else {
+                // Tin nhắn phản hồi của Admin/Nhân viên: hiển thị bên trái, màu xám (msg-left)
+                bubbleClass = "msg-left";
+            }
+
+            const bubble = document.createElement("div");
+            bubble.className = `msg-bubble ${bubbleClass}`;
+            bubble.innerHTML = `
+                ${msg.isBotReply ? '<span class="badge bg-secondary fs-9 mb-1"><i class="bi bi-robot"></i> Trợ lý ảo</span><br/>' : ''}
+                <div>${msg.messageContent}</div>
+                <span class="msg-time">${msg.timestamp}</span>
+            `;
+
+            wrapper.appendChild(bubble);
+            container.appendChild(wrapper);
+            scrollToBottom();
+        }
+
+        // Cập nhật tin nhắn cuối trong danh sách phiên cục bộ
+        function updateSessionLastMessage(sessionId, text, timeStr, isUnread) {
+            const session = activeSessionsList.find(s => s.sessionId === sessionId);
+            if (session) {
+                session.lastMessage = text;
+                session.timestamp = new Date().toISOString();
+                session.isUnread = isUnread;
+                
+                // Sắp xếp lại danh sách
+                activeSessionsList.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                renderSessionsList();
+            }
+        }
+
+        // Tiện ích: Cuộn xuống đáy khung chat
+        function scrollToBottom() {
+            const container = document.getElementById("chatMessages");
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Chơi âm báo tin nhắn
+        function playNotification() {
+            const audio = document.getElementById("notificationSound");
+            if (audio) {
+                audio.currentTime = 0;
+                audio.play().catch(e => console.log("Không thể tự động phát nhạc chuông: ", e));
+            }
+        }
+
+        // Định dạng tên viết tắt
+        function getInitials(name) {
+            if (!name) return "KH";
+            const parts = name.split(" ");
+            if (parts.length >= 2) {
+                return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+            }
+            return name.substring(0, 2).toUpperCase();
+        }
+
+        // Định dạng thời gian
+        function formatTimestamp(tsStr) {
+            if (!tsStr) return "";
+            try {
+                // tsStr format: yyyy-MM-dd HH:mm:ss
+                const parts = tsStr.split(" ");
+                if (parts.length >= 2) {
+                    const timeParts = parts[1].split(":");
+                    return `${timeParts[0]}:${timeParts[1]}`;
+                }
+                const date = new Date(tsStr);
+                return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            } catch (e) {
+                return tsStr;
+            }
+        }
+
+        function formatDisplayTime(tsStr) {
+            if (!tsStr) return "";
+            try {
+                const date = new Date(tsStr);
+                const now = new Date();
+                
+                if (date.toDateString() === now.toDateString()) {
+                    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+                }
+                return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+            } catch (e) {
+                return tsStr;
+            }
+        }
+
+        async function resolveCurrentSession() {
+            if (!currentSessionId) return;
+            if (!confirm("Bạn có chắc chắn muốn hoàn thành phiên hỗ trợ này và chuyển lại cho Trợ lý ảo AI?")) return;
+
+            try {
+                const res = await fetch(`/api/Chat/ResolveSession?sessionId=${currentSessionId}`, {
+                    method: "POST"
+                });
+
+                if (res.ok) {
+                    // Xóa phiên khỏi danh sách hoạt động cục bộ
+                    activeSessionsList = activeSessionsList.filter(s => s.sessionId !== currentSessionId);
+                    
+                    // Reset giao diện chat về trạng thái ban đầu
+                    currentSessionId = null;
+                    document.getElementById("activeChatState").classList.add("d-none");
+                    document.getElementById("activeChatState").classList.remove("d-flex");
+                    document.getElementById("emptyChatState").classList.remove("d-none");
+                    
+                    // Render lại danh sách session
+                    renderSessionsList();
+                } else {
+                    alert("Có lỗi xảy ra khi hoàn thành phiên chat.");
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Không thể kết nối tới máy chủ.");
+            }
+        }
+    </script>
+}

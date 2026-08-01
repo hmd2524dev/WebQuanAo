@@ -1,0 +1,147 @@
+@model WebQuanAo.Models.Order
+@{
+    ViewData["Title"] = "Đặt Hàng Thành Công";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 text-center">
+            <!-- Biểu tượng Thành công -->
+            <div class="mb-4">
+                <i class="bi bi-check-circle-fill text-success" style="font-size: 5rem;"></i>
+            </div>
+            
+            <h1 class="fw-bold text-uppercase mb-2">Đặt Hàng Thành Công!</h1>
+            <p class="text-muted fs-6 mb-5">
+                Cảm ơn bạn đã mua sắm tại HOMME. Mã đơn hàng của bạn là <strong class="text-dark">#@Model.OrderId</strong>. Chúng tôi đã nhận được thông tin đặt hàng và đang tiến hành xử lý.
+            </p>
+
+            <div class="row text-start g-4">
+                <!-- Cột trái: Thông tin nhận hàng -->
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                        <h5 class="fw-bold text-uppercase mb-3 border-bottom pb-2 text-dark">Thông Tin Nhận Hàng</h5>
+                        <p class="mb-2"><strong>Người nhận:</strong> @Model.ReceiverName</p>
+                        <p class="mb-2"><strong>Số điện thoại:</strong> @Model.ReceiverPhone</p>
+                        <p class="mb-2"><strong>Địa chỉ giao:</strong> @Model.ShippingAddress</p>
+                        <p class="mb-2"><strong>Thanh toán:</strong> @Model.PaymentMethod</p>
+                        <p class="mb-0">
+                            <strong>Trạng thái đơn:</strong> 
+                            <span class="badge bg-warning text-dark text-uppercase">@Model.Status</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Phương thức chuyển khoản ngân hàng nếu chọn Chuyển khoản -->
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                        @if (Model.PaymentMethod == "Bank Transfer")
+                        {
+                            <h5 class="fw-bold text-uppercase mb-3 border-bottom pb-2 text-dark text-success"><i class="bi bi-qr-code-scan me-2"></i>Thông Tin Chuyển Khoản</h5>
+                            <p class="fs-7 text-muted mb-3">Vui lòng quét mã QR hoặc chuyển khoản đúng số tiền dưới đây để xác nhận đơn hàng sớm nhất.</p>
+                            
+                            <div class="d-flex align-items-center gap-3 bg-light p-3 rounded-3">
+                                <div>
+                                    <!-- QR Code Mockup -->
+                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=HOMME-CHUYENKHOAN-DONHANG-@Model.OrderId" 
+                                         alt="QR Code" class="img-fluid rounded border bg-white" style="width: 100px;">
+                                </div>
+                                <div class="fs-7">
+                                    <p class="mb-1"><strong>Ngân hàng:</strong> Vietcombank</p>
+                                    <p class="mb-1"><strong>Số TK:</strong> 1234 5678 9999</p>
+                                    <p class="mb-1"><strong>Chủ TK:</strong> HOMME STORE VIETNAM</p>
+                                    <p class="mb-1"><strong>Số tiền:</strong> <strong class="text-danger fs-6">@Model.FinalAmount.ToString("N0") VNĐ</strong></p>
+                                    <p class="mb-0"><strong>Nội dung:</strong> <span class="badge bg-dark">HM @Model.OrderId</span></p>
+                                </div>
+                            </div>
+                        }
+                        else if (Model.PaymentMethod == "VNPay")
+                        {
+                            <h5 class="fw-bold text-uppercase mb-3 border-bottom pb-2 text-dark text-success"><i class="bi bi-credit-card-2-front-fill me-2 text-success"></i>Thanh Toán VNPay</h5>
+                            <p class="text-muted">
+                                Đơn hàng của quý khách đã được thanh toán trực tuyến thành công qua cổng <strong class="text-dark">VNPay</strong>.
+                            </p>
+                            <div class="bg-light p-3 rounded-3 mb-3">
+                                <p class="mb-1"><strong>Trạng thái giao dịch:</strong> <span class="badge bg-success">Thành công</span></p>
+                                <p class="mb-0"><strong>Số tiền đã thanh toán:</strong> <strong class="text-danger">@Model.FinalAmount.ToString("N0") VNĐ</strong></p>
+                            </div>
+                            <p class="text-muted fs-7">
+                                * Lưu ý: Quý khách không cần thanh toán thêm bất kỳ khoản tiền mặt nào khi nhận hàng. Quý khách vẫn có quyền kiểm tra hàng trước khi nhận.
+                            </p>
+                        }
+                        else
+                        {
+                            <h5 class="fw-bold text-uppercase mb-3 border-bottom pb-2 text-dark">Thanh Toán COD</h5>
+                            <p class="text-muted">
+                                Quý khách vui lòng chuẩn bị số tiền mặt <strong class="text-danger">@Model.FinalAmount.ToString("N0") VNĐ</strong> để thanh toán cho nhân viên giao hàng khi nhận sản phẩm.
+                            </p>
+                            <p class="text-muted fs-7">
+                                * Lưu ý: Quý khách được quyền kiểm tra hàng trước khi thanh toán.
+                            </p>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Danh sách chi tiết các mặt hàng đã đặt -->
+            <div class="card border-0 shadow-sm p-4 bg-white rounded-3 my-5 text-start">
+                <h5 class="fw-bold text-uppercase mb-4 border-bottom pb-2 text-dark">Chi tiết sản phẩm đã đặt</h5>
+                <div class="table-responsive">
+                    <table class="table align-middle table-borderless">
+                        <thead>
+                            <tr class="text-muted text-uppercase fs-7 border-bottom">
+                                <th>Sản phẩm</th>
+                                <th class="text-center">Kích cỡ/Màu</th>
+                                <th class="text-center">Số lượng</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-end">Thành tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.OrderDetails != null)
+                            {
+                                foreach (var detail in Model.OrderDetails)
+                                {
+                                    <tr class="border-bottom">
+                                        <td>
+                                            <h6 class="fw-bold mb-0 text-dark">@detail.Product?.Name</h6>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark">@detail.Size</span> / 
+                                            <span class="badge bg-light text-dark">@detail.Color</span>
+                                        </td>
+                                        <td class="text-center">@detail.Quantity</td>
+                                        <td class="text-end">@detail.Price.ToString("N0") VNĐ</td>
+                                        <td class="text-end fw-bold text-dark">@((detail.Price * detail.Quantity).ToString("N0")) VNĐ</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-top">
+                                <td colspan="4" class="text-end fw-bold pt-3 fs-7 text-muted">Tạm tính:</td>
+                                <td class="text-end fw-bold pt-3 fs-7 text-muted">@Model.TotalAmount.ToString("N0") VNĐ</td>
+                            </tr>
+                            @if (Model.DiscountAmount > 0)
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-end fw-bold fs-7 text-danger">Giảm giá:</td>
+                                    <td class="text-end fw-bold fs-7 text-danger">-@Model.DiscountAmount.ToString("N0") VNĐ</td>
+                                </tr>
+                            }
+                            <tr>
+                                <td colspan="4" class="text-end fw-bold fs-6">Tổng tiền đã trả:</td>
+                                <td class="text-end fw-bold text-danger fs-5">@Model.FinalAmount.ToString("N0") VNĐ</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Quay lại -->
+            <div class="mt-5">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-luxury px-5 py-3"><i class="bi bi-house me-2"></i> Quay Về Trang Chủ</a>
+            </div>
+        </div>
+    </div>
+</div>

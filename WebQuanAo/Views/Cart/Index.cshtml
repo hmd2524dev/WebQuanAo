@@ -1,0 +1,182 @@
+@model List<WebQuanAo.Models.CartItem>
+@{
+    ViewData["Title"] = "Giỏ Hàng";
+    decimal subtotal = Model.Sum(i => i.TotalPrice);
+    decimal shipping = subtotal >= 1000000 || subtotal == 0 ? 0 : 30000;
+    decimal total = subtotal + shipping;
+}
+
+<div class="container py-5">
+    <h2 class="section-title text-start mb-5">Giỏ Hàng Của Bạn</h2>
+
+    @if (Model == null || Model.Count == 0)
+    {
+        <div class="text-center py-5 shadow-sm rounded-4 border bg-white">
+            <i class="bi bi-bag-x fs-1 text-muted"></i>
+            <h4 class="mt-3 text-muted">Giỏ hàng của bạn đang trống!</h4>
+            <p class="text-muted">Hãy thêm những món đồ thời trang nam mới nhất vào giỏ.</p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-luxury mt-3">Quay Lại Cửa Hàng</a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <!-- Cột trái: Danh sách sản phẩm -->
+            <div class="col-lg-8">
+                <div class="card cart-table-card p-4">
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead class="table-light">
+                                <tr class="text-uppercase tracking-wider fs-7">
+                                    <th scope="col" style="min-width: 250px;">Sản phẩm</th>
+                                    <th scope="col" class="text-center">Số lượng</th>
+                                    <th scope="col" class="text-end">Thành tiền</th>
+                                    <th scope="col"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr id="row-@item.ProductId-@item.Size-@item.Color">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-3">
+                                                <img src="@(string.IsNullOrEmpty(item.ImageUrl) ? "https://placehold.co/100x120/eaeaea/1c1c1e?text=HOMME" : item.ImageUrl)" 
+                                                     alt="@item.Name" class="cart-img img-fluid">
+                                                <div>
+                                                    <h6 class="fw-bold mb-1">@item.Name</h6>
+                                                    <div class="text-muted fs-7">
+                                                        <span>Size: <strong class="text-dark">@item.Size</strong></span> | 
+                                                        <span>Màu: <strong class="text-dark">@item.Color</strong></span>
+                                                    </div>
+                                                    <span class="fs-7 text-dark fw-bold">@item.Price.ToString("N0") VNĐ</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex justify-content-center">
+                                                <div class="input-group input-group-sm" style="width: 110px;">
+                                                    <button class="btn btn-outline-dark" type="button" 
+                                                            onclick="changeQuantity(@item.ProductId, '@item.Size', '@item.Color', -1, @item.Price)">-</button>
+                                                    <input type="text" class="form-control text-center border-dark fw-bold" 
+                                                           id="qty-@item.ProductId-@item.Size-@item.Color" value="@item.Quantity" readonly>
+                                                    <button class="btn btn-outline-dark" type="button" 
+                                                            onclick="changeQuantity(@item.ProductId, '@item.Size', '@item.Color', 1, @item.Price)">+</button>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-end fw-bold text-dark fs-6" id="total-@item.ProductId-@item.Size-@item.Color">
+                                            @item.TotalPrice.ToString("N0") VNĐ
+                                        </td>
+                                        <td class="text-center">
+                                            <form asp-controller="Cart" asp-action="RemoveFromCart" method="post">
+                                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                                <input type="hidden" name="size" value="@item.Size" />
+                                                <input type="hidden" name="color" value="@item.Color" />
+                                                <button type="submit" class="btn btn-sm btn-link text-danger fs-5"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Tổng hóa đơn -->
+            <div class="col-lg-4">
+                <div class="cart-summary-card text-dark">
+                    <h4 class="fw-bold text-uppercase tracking-wider mb-4">Tóm tắt đơn hàng</h4>
+                    
+                    <div class="d-flex justify-content-between mb-3 fs-6">
+                        <span class="text-muted">Tạm tính:</span>
+                        <span class="fw-bold" id="subtotal-val">@subtotal.ToString("N0") VNĐ</span>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between mb-3 fs-6">
+                        <span class="text-muted">Phí giao hàng:</span>
+                        <span class="fw-bold" id="shipping-val">@(shipping == 0 ? "Miễn phí" : shipping.ToString("N0") + " VNĐ")</span>
+                    </div>
+
+                    <p class="fs-7 text-muted my-3 border-top border-bottom py-2">
+                        * Miễn phí giao hàng cho đơn hàng có giá trị từ 1.000.000 VNĐ trở lên.
+                    </p>
+
+                    <div class="d-flex justify-content-between mb-4 fs-5 border-bottom pb-3">
+                        <span class="fw-bold text-uppercase">Tổng tiền:</span>
+                        <span class="fw-bold text-dark" id="total-val">@total.ToString("N0") VNĐ</span>
+                    </div>
+
+                    <a asp-controller="Checkout" asp-action="Checkout" class="btn btn-luxury w-100 py-3 mb-2"><i class="bi bi-shield-check me-2"></i> Tiến Hành Đặt Hàng</a>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-dark w-100 py-2"><i class="bi bi-arrow-left me-2"></i> Tiếp Tục Mua Sắm</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        function changeQuantity(productId, size, color, change, price) {
+            var qtyInput = document.getElementById('qty-' + productId + '-' + size + '-' + color);
+            var currentVal = parseInt(qtyInput.value);
+            var newVal = currentVal + change;
+            
+            if (newVal >= 1) {
+                // Gọi AJAX cập nhật số lượng trên Server Session
+                $.ajax({
+                    url: '@Url.Action("UpdateQuantity", "Cart")',
+                    type: 'POST',
+                    data: {
+                        productId: productId,
+                        size: size,
+                        color: color,
+                        quantity: newVal
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            qtyInput.value = newVal;
+                            // Cập nhật giá thành tiền cho dòng sản phẩm đó
+                            var newRowTotal = newVal * price;
+                            document.getElementById('total-' + productId + '-' + size + '-' + color).innerText = formatNumber(newRowTotal) + ' VNĐ';
+                            
+                            // Gọi hàm tính toán lại tổng tiền giỏ hàng bên Client
+                            recalculateCart();
+
+                            // Đồng bộ giỏ hàng bên drawer
+                            if (window.loadCartDrawerData) {
+                                window.loadCartDrawerData();
+                            }
+                        } else {
+                            alert(response.message);
+                        }
+                    },
+                    error: function() {
+                        alert("Có lỗi xảy ra khi kết nối máy chủ!");
+                    }
+                });
+            }
+        }
+
+        function formatNumber(num) {
+            return num.toString().replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,');
+        }
+
+        function recalculateCart() {
+            var subtotal = 0;
+            
+            // Duyệt qua tất cả cột thành tiền trong bảng
+            $('[id^="total-"]').each(function() {
+                var text = $(this).text().replace(/[^0-9]/g, '');
+                subtotal += parseInt(text);
+            });
+            
+            var shipping = (subtotal >= 1000000 || subtotal == 0) ? 0 : 30000;
+            var total = subtotal + shipping;
+            
+            $('#subtotal-val').text(formatNumber(subtotal) + ' VNĐ');
+            $('#shipping-val').text(shipping == 0 ? 'Miễn phí' : formatNumber(shipping) + ' VNĐ');
+            $('#total-val').text(formatNumber(total) + ' VNĐ');
+        }
+    </script>
+}

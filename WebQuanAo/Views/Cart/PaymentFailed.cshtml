@@ -1,0 +1,58 @@
+@model WebQuanAo.Models.Order
+@{
+    ViewData["Title"] = "Thanh Toán Thất Bại";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 text-center">
+            <!-- Biểu tượng thất bại -->
+            <div class="mb-4">
+                <i class="bi bi-x-circle-fill text-danger" style="font-size: 5rem;"></i>
+            </div>
+            
+            <h1 class="fw-bold text-uppercase mb-2 text-danger">Thanh Toán Thất Bại!</h1>
+            <p class="text-muted fs-6 mb-5">
+                Rất tiếc, giao dịch thanh toán online qua cổng VNPay cho đơn hàng <strong class="text-dark">#@Model.OrderId</strong> đã thất bại hoặc bị hủy bỏ.
+            </p>
+
+            <div class="row text-start g-4">
+                <!-- Cột trái: Thông tin nhận hàng -->
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                        <h5 class="fw-bold text-uppercase mb-3 border-bottom pb-2 text-dark">Thông Tin Nhận Hàng</h5>
+                        <p class="mb-2"><strong>Người nhận:</strong> @Model.ReceiverName</p>
+                        <p class="mb-2"><strong>Số điện thoại:</strong> @Model.ReceiverPhone</p>
+                        <p class="mb-2"><strong>Địa chỉ giao:</strong> @Model.ShippingAddress</p>
+                        <p class="mb-2"><strong>Thanh toán:</strong> VNPay</p>
+                        <p class="mb-0">
+                            <strong>Trạng thái đơn:</strong> 
+                            <span class="badge bg-danger text-uppercase">@Model.Status</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Thông báo lỗi chi tiết -->
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm p-4 bg-white rounded-3 h-100">
+                        <h5 class="fw-bold text-uppercase mb-3 border-bottom pb-2 text-danger"><i class="bi bi-exclamation-triangle me-2"></i>Chi Tiết Giao Dịch</h5>
+                        <p class="fs-7 text-muted mb-3">Giao dịch của bạn đã bị từ chối hoặc gặp lỗi kỹ thuật từ phía ngân hàng/ví điện tử hoặc bạn đã chủ động hủy thanh toán.</p>
+                        
+                        <div class="bg-light p-3 rounded-3 text-center">
+                            <span class="d-block text-muted fs-8">Tổng số tiền cần thanh toán</span>
+                            <span class="fw-bold text-danger fs-4">@Model.FinalAmount.ToString("N0") VNĐ</span>
+                            <hr class="my-2">
+                            <p class="fs-8 text-muted mb-0">Đơn hàng của bạn đã tạm dừng thanh toán. Bạn có thể xem lịch sử mua hàng hoặc tiến hành mua hàng lại.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quay lại -->
+            <div class="mt-5 d-flex justify-content-center gap-3">
+                <a asp-controller="Cart" asp-action="Index" class="btn btn-luxury px-5 py-3"><i class="bi bi-cart3 me-2"></i> Quay Lại Giỏ Hàng</a>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-outline-dark px-5 py-3"><i class="bi bi-house me-2"></i> Về Trang Chủ</a>
+            </div>
+        </div>
+    </div>
+</div>

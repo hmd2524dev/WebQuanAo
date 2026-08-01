@@ -1,0 +1,60 @@
+@model WebQuanAo.Models.User
+@{
+    ViewData["Title"] = "Đăng Ký Tài Khoản";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center py-4">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg p-5 rounded-4 bg-white text-dark">
+                <div class="text-center mb-4">
+                    <h2 class="fw-extrabold text-uppercase tracking-widest mb-1" style="font-size: 2.2rem; letter-spacing: 0.3rem;">HOMME</h2>
+                    <p class="text-muted text-uppercase tracking-wider fs-7">Đăng ký thành viên mới</p>
+                </div>
+
+                <form asp-controller="Account" asp-action="Register" method="post" class="mt-4">
+                    @Html.AntiForgeryToken()
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="FullName" class="form-label fw-bold text-muted text-uppercase fs-7">Họ và tên</label>
+                            <input asp-for="FullName" class="form-control form-control-luxury" placeholder="Ví dụ: Nguyễn Văn Hùng" required />
+                            <span asp-validation-for="FullName" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label fw-bold text-muted text-uppercase fs-7">Địa chỉ Email</label>
+                            <input asp-for="Email" class="form-control form-control-luxury" placeholder="email@gmail.com" type="email" required />
+                            <span asp-validation-for="Email" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Phone" class="form-label fw-bold text-muted text-uppercase fs-7">Số điện thoại</label>
+                            <input asp-for="Phone" class="form-control form-control-luxury" placeholder="09xxxxxxxx" required />
+                            <span asp-validation-for="Phone" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Address" class="form-label fw-bold text-muted text-uppercase fs-7">Địa chỉ mặc định</label>
+                            <input asp-for="Address" class="form-control form-control-luxury" placeholder="Số nhà, Đường, Quận/Huyện, Tỉnh/Thành phố" required />
+                            <span asp-validation-for="Address" class="text-danger fs-7"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="password" class="form-label fw-bold text-muted text-uppercase fs-7">Mật khẩu mới</label>
+                            <input type="password" id="password" name="password" class="form-control form-control-luxury" placeholder="Tối thiểu 6 ký tự" required />
+                            <span asp-validation-for="PasswordHash" class="text-danger fs-7"></span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-luxury w-100 py-3 mt-4"><i class="bi bi-person-plus-fill me-2"></i> ĐĂNG KÝ NGAY</button>
+                </form>
+
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted">Đã có tài khoản? </span>
+                    <a asp-controller="Account" asp-action="Login" class="text-dark fw-bold text-decoration-underline">Đăng nhập</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
